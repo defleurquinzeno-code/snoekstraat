@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth'
-import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, updateDoc, addDoc } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, increment, limit, onSnapshot, orderBy, query, setDoc, updateDoc, addDoc } from 'firebase/firestore'
 import { auth, db, provider } from './firebase'
 import { Button } from '@/components/ui/8bit/button'
 import { Card, CardContent } from '@/components/ui/8bit/card'
@@ -13,13 +13,28 @@ import type { Eq } from './Avatar'
 import credits from './credits.json'
 import {
   PEOPLE, byName, nameForEmail, quests, qkey, iso, fmt, addD, START, MON, weekIdx, WASTE,
-  SHOP, TITLES, XPL, PLANTS, PAL,
+  SHOP, TITLES, XPL, PLANTS, PAL, ROT, CHORES, careState, hpColor, type Care,
 } from './data'
 
-type Done = { by: string; pts: number; t: string; at: number; on?: string }
+type Done = { by: string; pts: number; t: string; at: number; on?: string; foto?: string }
 type Kast = { owned?: string[]; eq?: Eq }
 type Row = { id: string; t: string; by?: string; done?: boolean; at?: number }
-type Tab = 'quests' | 'planten' | 'lijst' | 'snokkers'
+type Foto = { id: string; by: string; k: string; t: string; at: number; img: string; r?: Record<string, string>; n?: number }
+type Reactie = { id: string; by: string; t: string; at: number; img?: string }
+type Tab = 'quests' | 'huis' | 'dagboek' | 'lijst' | 'snokkers'
+const short = (d: Date) => `${d.getDate()} ${MON[d.getMonth()]}`
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+const REACT: [string, string][] = [['👍', 'Top'], ['😂', 'Grappig'], ['🔥', 'Blinkt'], ['🤨', 'Nep?']]
+// foto verkleinen tot max 800 px, JPEG ±100 KB, zodat hij als tekst in Firestore past (gratis, geen Storage nodig)
+async function shrink(f: File, max = 800, q = 0.7) {
+  const bmp = await createImageBitmap(f)
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  bmp.close()
+  return c.toDataURL('image/jpeg', q)
+}
 
 const today = new Date(); today.setHours(0, 0, 0, 0)
 const DEMO = import.meta.env.DEV && location.search.includes('demo')
@@ -39,6 +54,51 @@ function PixelPlant({ m, cls }: { m: string[]; cls: string }) {
   return <svg viewBox="0 0 16 16" className="pix mx-auto size-28"><g className={cls}>{rects}</g></svg>
 }
 
+// reacties onder één dagboekfoto: enkel geladen als je ze openklapt
+function Comments({ fotoId, me, run, eqOf }: { fotoId: string; me: string; run: (fn: () => Promise<void>) => Promise<void>; eqOf: (n: string) => Eq }) {
+  const [rows, setRows] = useState<Reactie[]>([])
+  const [t, setT] = useState('')
+  const [img, setImg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => onSnapshot(query(collection(db, 'foto', fotoId, 'reactie'), orderBy('at')),
+    s => setRows(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Reactie, 'id'>) }))), () => setRows([])), [fotoId])
+  const send = () => run(async () => {
+    const tt = t.trim()
+    if ((!tt && !img) || busy) return
+    setBusy(true)
+    try {
+      await addDoc(collection(db, 'foto', fotoId, 'reactie'), { by: me, t: tt.slice(0, 500), at: Date.now(), ...(img ? { img } : {}) })
+      await updateDoc(doc(db, 'foto', fotoId), { n: increment(1) })
+      setT(''); setImg('')
+    } finally { setBusy(false) }
+  })
+  return <div className="mt-3 border-t-4 border-muted pt-2">
+    {rows.length === 0 && <p className="mb-2 text-sm text-muted-foreground">Nog geen reacties.</p>}
+    {rows.map(c => { const p = byName[c.by]; return <div key={c.id} className="mb-2 flex gap-2">
+      {p && <Avatar p={p} eq={eqOf(p.n)} size={32} />}
+      <div className="min-w-0 flex-1 text-sm">
+        <b>{c.by}</b> <small className="text-muted-foreground">{short(new Date(c.at))} · {hhmm(new Date(c.at))}</small>
+        {c.t && <p className="break-words">{c.t}</p>}
+        {c.img && <img src={c.img} alt={'Foto van ' + c.by} loading="lazy" className="mt-1 max-h-60 border-4 border-foreground" />}
+      </div>
+      {c.by === me && <button aria-label="Reactie wissen" className="self-start px-1 text-muted-foreground"
+        onClick={() => run(async () => { await deleteDoc(doc(db, 'foto', fotoId, 'reactie', c.id)); await updateDoc(doc(db, 'foto', fotoId), { n: increment(-1) }) })}>✕</button>}
+    </div> })}
+    {img && <div className="relative mb-2 inline-block">
+      <img src={img} alt="Gekozen foto" className="max-h-32 border-4 border-coin" />
+      <button aria-label="Foto weghalen" className="absolute top-0 right-0 bg-background px-1" onClick={() => setImg('')}>✕</button>
+    </div>}
+    <form className="flex gap-2" onSubmit={e => { e.preventDefault(); send() }}>
+      <Input value={t} onChange={e => setT(e.target.value)} placeholder="Reageer…" maxLength={500} className="text-base" />
+      <Button type="button" size="icon" variant="outline" aria-label="Foto toevoegen" onClick={() => fileRef.current?.click()}>📷</Button>
+      <Button type="submit" disabled={busy || (!t.trim() && !img)}>↵</Button>
+    </form>
+    <input ref={fileRef} type="file" accept="image/*" hidden
+      onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(async () => setImg(await shrink(f, 600))) }} />
+  </div>
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [tab, setTab] = useState<Tab>('quests')
@@ -51,6 +111,10 @@ export default function App() {
   const [watering, setWatering] = useState('')
   const [newItem, setNewItem] = useState('')
   const [showCredits, setShowCredits] = useState(false)
+  const [fotos, setFotos] = useState<Foto[]>([])
+  const [openFoto, setOpenFoto] = useState<string | null>(null)
+  const camRef = useRef<HTMLInputElement>(null)
+  const pending = useRef<{ c: Care; title: string; onDo?: () => void } | null>(null)
 
   useEffect(() => DEMO ? setUser({ email: 'demo' } as User) : onAuthStateChanged(auth, setUser), [])
   const [me, setMe] = useState<string | null>(null)
@@ -69,6 +133,14 @@ export default function App() {
     return () => { u1(); u2(); u3() }
   }, [me])
 
+  // dagboek enkel laden als het open staat (foto's zijn zwaar)
+  useEffect(() => {
+    if (!me || DEMO || tab !== 'dagboek') return
+    return onSnapshot(query(collection(db, 'foto'), orderBy('at', 'desc'), limit(40)),
+      s => setFotos(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Foto, 'id'>) }))),
+      () => setErr('Dagboek laden mislukt.'))
+  }, [me, tab])
+
   const stats = useMemo(() => {
     const out: Record<string, { earned: number; bal: number; lv: number; prog: number; title: string; owned: string[]; eq: Eq }> = {}
     for (const p of PEOPLE) {
@@ -82,6 +154,17 @@ export default function App() {
     }
     return out
   }, [done, kast])
+
+  // laatste keer per Care-sleutel: klaar/{datum}:{k} met de grootste `at`
+  const lastOf = useMemo(() => {
+    const o: Record<string, Done> = {}
+    for (const [key, v] of Object.entries(done)) {
+      const i = key.indexOf(':'); if (i < 0) continue
+      const k = key.slice(i + 1)
+      if (!o[k] || v.at > o[k].at) o[k] = v
+    }
+    return o
+  }, [done])
 
   const say = (t: string) => setToast({ t, k: Date.now() })
   async function guard(fn: () => Promise<void>) {
@@ -133,6 +216,74 @@ export default function App() {
   const mon = addD(START, wk * 7)
   let lastDay = ''
 
+  /* ---------- healthbars (planten + kuislijst) ---------- */
+  const now = Date.now()
+  const careInfo = (c: Care) => {
+    const k = iso(today) + ':' + c.k, l = lastOf[c.k]
+    return { k, dn: done[k] as Done | undefined, l, st: careState(c, l ? l.at : null, now) }
+  }
+  // beurtrol: de volgende na wie het laatst deed, anders de startpositie
+  const whoFor = (c: Care) => {
+    if (c.rot === undefined) return null
+    const l = lastOf[c.k], i = l ? ROT.indexOf(l.by) : -1
+    return i >= 0 ? ROT[(i + 1) % ROT.length] : ROT[c.rot % ROT.length]
+  }
+  const careStatus = (c: Care) => {
+    const { dn, l, st } = careInfo(c)
+    if (dn) return `Vandaag gedaan door ${dn.by}`
+    const when = st.late ? `Te laat sinds ${fmt(st.due)}` : st.open ? `Mag nu · liefst vóór ${fmt(st.due)}` : `Kan vanaf ${fmt(st.opens)}`
+    return l ? `${when} · laatst: ${l.by}${l.on ? ', ' + l.on : ''}` : when
+  }
+  const needsPhoto = (c: Care) => c.k.startsWith('taak-')
+  const toggleCare = (c: Care, title: string, onDo?: () => void) => guard(async () => {
+    const { k, dn, st } = careInfo(c)
+    if (dn) {
+      await deleteDoc(doc(db, 'klaar', k))
+      if (dn.foto && dn.by === me) await deleteDoc(doc(db, 'foto', dn.foto))
+      say('Ongedaan gemaakt')
+    }
+    else if (st.open) {
+      if (needsPhoto(c)) return askPhoto(c, title, onDo)
+      onDo?.(); await award(k, c.pts, title, { on: fmt(today) })
+    }
+  })
+  // camera openen; na het kiezen van de foto gaat withPhoto verder
+  function askPhoto(c: Care, title: string, onDo?: () => void) {
+    pending.current = { c, title, onDo }
+    camRef.current?.click()
+  }
+  const withPhoto = (f: File) => guard(async () => {
+    const p = pending.current; pending.current = null
+    if (!p || !me) return
+    const { k, dn, st } = careInfo(p.c)
+    if (dn || !st.open) return
+    say('Foto verwerken…')
+    const img = await shrink(f)
+    const ref = doc(collection(db, 'foto'))
+    await setDoc(ref, { by: me, k: p.c.k, t: p.title, at: Date.now(), img })
+    p.onDo?.()
+    await award(k, p.c.pts, p.title, { on: fmt(today), foto: ref.id })
+  })
+  const careRow = (c: Care, title = c.n) => {
+    const { dn, st } = careInfo(c), w = whoFor(c), p = w ? byName[w] : null
+    return <div key={c.k} className={`mb-3 flex items-center gap-3 border-4 bg-card p-2 ${dn ? 'border-dashed border-muted opacity-60' : st.open ? 'border-foreground' : 'border-muted'}`}>
+      {p ? <Avatar p={p} eq={stats[p.n].eq} size={48} /> : <span className="grid size-12 shrink-0 place-items-center font-pixel text-2xl text-muted-foreground">★</span>}
+      <div className="min-w-0 flex-1">
+        <b className={`block ${dn ? 'line-through' : ''}`}>{title}</b>
+        <Progress value={st.hp} variant="retro" progressBg={hpColor(st.hp)} className="my-1 h-3" />
+        <small className="block text-muted-foreground">{c.s}{p && !dn ? ` · beurt van ${p.n}` : ''}<br />{careStatus(c)}</small>
+      </div>
+      <span className="font-pixel font-bold text-coin">+{c.pts}</span>
+      <Button size="icon" variant={dn ? 'secondary' : 'default'} disabled={!dn && !st.open} aria-label={(dn ? 'Ongedaan: ' : 'Gedaan: ') + title}
+        onClick={() => toggleCare(c, title)}>{dn ? '✓' : st.open && needsPhoto(c) ? '📷' : ''}</Button>
+    </div>
+  }
+  const plantTitle = (c: Care) => 'Water: ' + c.n
+  const todo = [...CHORES, ...PLANTS]
+    .map(c => ({ c, i: careInfo(c) }))
+    .filter(x => x.i.dn || x.i.st.open)
+    .sort((a, b) => Number(!!a.i.dn) - Number(!!b.i.dn) || a.i.st.hp - b.i.st.hp)
+
   return (
     <div className="mx-auto max-w-3xl px-3 pt-3 pb-28 sm:px-5">
       {/* HUD */}
@@ -155,6 +306,12 @@ export default function App() {
           <h2 className="flex-1 text-center font-pixel text-2xl font-bold">{wk === weekIdx(today) ? 'Deze week' : `Week van ${mon.getDate()} ${MON[mon.getMonth()]}`}</h2>
           <Button size="icon" aria-label="Volgende week" onClick={() => setWk(w => w + 1)}>▶</Button>
         </div>
+        {wk === Math.max(0, weekIdx(today)) && <>
+          <h3 className="mt-5 mb-2 font-pixel text-base text-muted-foreground">Nu te doen · huis</h3>
+          {todo.length === 0
+            ? <p className="mb-3 border-4 border-dashed border-muted p-3 text-sm text-muted-foreground">Alles in orde. Niets heeft nu zorg nodig.</p>
+            : todo.map(({ c }) => careRow(c, c.k.startsWith('water-') ? plantTitle(c) : c.n))}
+        </>}
         {quests(wk).map(q => {
           const k = qkey(q), dn = done[k], who = q.who ? byName[q.who] : null
           const day = fmt(q.d), head = day !== lastDay; lastDay = day
@@ -175,29 +332,76 @@ export default function App() {
         })}
       </section>}
 
-      {/* PLANTEN */}
-      {tab === 'planten' && <section>
+      {/* HUIS: planten + kuislijst met healthbars */}
+      {tab === 'huis' && <section>
         <h2 className="font-pixel text-2xl font-bold">Plantenhoek</h2>
-        <p className="mb-4 text-sm text-muted-foreground">Winterritme: voel eerst aan de grond. Water gegeven? +3 snokkers per plant per dag.</p>
+        <p className="mb-4 text-sm text-muted-foreground">De healthbar zakt elke dag. Water geven vult hem weer, maar pas als de plant het nodig heeft.</p>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {PLANTS.map(pl => {
-            const k = iso(today) + ':water-' + pl.id
-            let last: Done | null = null
-            for (const [kk, v] of Object.entries(done)) if (kk.endsWith(':water-' + pl.id) && (!last || v.at > last.at)) last = v
+            const { dn, st } = careInfo(pl)
             return <Card key={pl.id} className={watering === pl.id ? 'watering' : ''}>
-              <CardContent className="flex flex-col gap-2 p-3 text-center">
+              <CardContent className="flex h-full flex-col gap-2 p-3 text-center">
                 <div className="relative overflow-hidden bg-gradient-to-b from-[#1d5a70] to-[#134152] pt-2">
-                  <PixelPlant m={pl.m} cls={pl.sad ? 'droop' : 'sway'} />
-                  {pl.sad === 2 && <><i className="leaf" style={{ left: '42%' }} /><i className="leaf" style={{ left: '58%', animationDelay: '1.4s' }} /></>}
+                  <PixelPlant m={pl.m} cls={st.hp < 34 ? 'droop' : 'sway'} />
+                  {st.hp < 15 && <><i className="leaf" style={{ left: '42%' }} /><i className="leaf" style={{ left: '58%', animationDelay: '1.4s' }} /></>}
                   <i className="drop" />
                 </div>
                 <b className="font-pixel text-lg">{pl.n}</b>
                 <em className="-mt-2 text-xs text-muted-foreground">{pl.l}</em>
-                <Progress value={pl.hp} variant="retro" progressBg={pl.hp > 70 ? 'bg-green-500' : pl.hp > 35 ? 'bg-yellow-400' : 'bg-red-500'} className="h-3" />
-                <p className="text-left text-xs text-muted-foreground">{pl.w}<br />{last ? `Laatst: ${last.on ?? ''} · ${last.by}` : 'Nog geen water bijgehouden'}</p>
-                <Button disabled={!!done[k]} onClick={() => guard(async () => { setWatering(pl.id); setTimeout(() => setWatering(''), 1900); await award(k, 3, 'Water: ' + pl.n, { on: fmt(today) }) })}>
-                  {done[k] ? 'Gedaan' : 'Water +3'}
-                </Button>
+                <Progress value={st.hp} variant="retro" progressBg={hpColor(st.hp)} className="h-3" />
+                <p className="text-left text-xs text-muted-foreground">{pl.s}<br />{careStatus(pl)}</p>
+                <div className="mt-auto flex gap-2">
+                  <Button className="flex-1" variant={dn ? 'secondary' : 'default'} disabled={!dn && !st.open}
+                    onClick={() => toggleCare(pl, plantTitle(pl), () => { setWatering(pl.id); setTimeout(() => setWatering(''), 1900) })}>
+                    {dn ? '✓ Ongedaan' : st.open ? `Water +${pl.pts}` : `Vanaf ${short(st.opens)}`}
+                  </Button>
+                  {!dn && st.open && <Button size="icon" variant="outline" aria-label={'Water geven met foto: ' + pl.n}
+                    onClick={() => askPhoto(pl, plantTitle(pl), () => { setWatering(pl.id); setTimeout(() => setWatering(''), 1900) })}>📷</Button>}
+                </div>
+              </CardContent>
+            </Card>
+          })}
+        </div>
+
+        <h2 className="mt-8 font-pixel text-2xl font-bold">Kuislijst</h2>
+        <p className="mb-4 text-sm text-muted-foreground">Iedereen mag alles doen, maar de beurtrol zegt wie eerst aan zet is. Afvinken kan pas als het venster open is.</p>
+        {CHORES.map(c => careRow(c))}
+      </section>}
+
+      {/* DAGBOEK */}
+      {tab === 'dagboek' && <section>
+        <h2 className="font-pixel text-2xl font-bold">Dagboek</h2>
+        <p className="mb-4 text-sm text-muted-foreground">Bewijs dat het gedaan is, en plezier. Poetsen afvinken kan enkel met een foto; bij planten mag het.</p>
+        {fotos.length === 0 && <p className="border-4 border-dashed border-muted p-4 text-muted-foreground">Nog geen foto's. Tijd om iets te poetsen!</p>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {fotos.map(f => {
+            const p = byName[f.by], r = f.r ?? {}
+            return <Card key={f.id}>
+              <CardContent className="p-2">
+                <img src={f.img} alt={f.t} loading="lazy" className="w-full border-4 border-foreground" />
+                <div className="mt-2 flex items-center gap-2">
+                  {p && <Avatar p={p} eq={stats[p.n].eq} size={40} />}
+                  <div className="min-w-0 flex-1">
+                    <b className="block">{f.t}</b>
+                    <small className="block text-muted-foreground">{f.by} · {fmt(new Date(f.at))} · {hhmm(new Date(f.at))}</small>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {REACT.map(([e, l]) => {
+                    const n = Object.values(r).filter(x => x === e).length, mine = r[me] === e
+                    return <button key={e} title={l} aria-label={l} aria-pressed={mine}
+                      className={`min-h-10 border-4 px-2 ${mine ? 'border-coin' : 'border-muted'}`}
+                      onClick={() => guard(() => updateDoc(doc(db, 'foto', f.id), { ['r.' + me]: mine ? deleteField() : e }))}>
+                      {e}{n > 0 && <span className="ml-1 font-pixel">{n}</span>}
+                    </button>
+                  })}
+                  <button aria-expanded={openFoto === f.id} className={`min-h-10 border-4 px-2 ${openFoto === f.id ? 'border-coin' : 'border-muted'}`}
+                    onClick={() => setOpenFoto(o => o === f.id ? null : f.id)}>
+                    💬{(f.n ?? 0) > 0 && <span className="ml-1 font-pixel">{f.n}</span>}
+                  </button>
+                  {Object.entries(r).length > 0 && <small className="self-center text-xs text-muted-foreground">{Object.entries(r).map(([w, e]) => w + ' ' + e).join(' · ')}</small>}
+                </div>
+                {openFoto === f.id && <Comments fotoId={f.id} me={me} run={guard} eqOf={n => stats[n]?.eq ?? {}} />}
               </CardContent>
             </Card>
           })}
@@ -281,12 +485,15 @@ export default function App() {
 
       {/* tabbalk */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t-4 border-foreground bg-background px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1">
-          {([['quests', 'Quests'], ['planten', 'Planten'], ['lijst', 'Lijst'], ['snokkers', 'Snokkers']] as [Tab, string][]).map(([t, l]) =>
+        <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
+          {([['quests', 'Quests'], ['huis', 'Huis'], ['dagboek', 'Dagboek'], ['lijst', 'Lijst'], ['snokkers', 'Snokkers']] as [Tab, string][]).map(([t, l]) =>
             <button key={t} onClick={() => { setTab(t); window.scrollTo(0, 0) }} aria-current={tab === t}
-              className={`min-h-12 border-4 font-pixel text-base font-bold ${tab === t ? 'border-coin bg-card text-coin' : 'border-transparent'}`}>{l}</button>)}
+              className={`min-h-12 border-4 font-pixel text-xs font-bold sm:text-base ${tab === t ? 'border-coin bg-card text-coin' : 'border-transparent'}`}>{l}</button>)}
         </div>
       </nav>
+      {/* verborgen camera: opent de achtercamera op gsm, elders de bestandskiezer */}
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) withPhoto(f); else pending.current = null }} />
       {toast && <div key={toast.k} className="toast pointer-events-none fixed top-4 left-1/2 z-30 border-4 border-foreground bg-coin px-4 py-2 font-pixel text-lg font-bold text-primary-foreground">{toast.t}</div>}
     </div>
   )

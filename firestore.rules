@@ -31,5 +31,28 @@ service cloud.firestore {
     match /lijst/{id} {
       allow read, write: if huisgenoot();
     }
+    // grondplan van het huis: staat bewust niet in de openbare code, enkel hier
+    match /huis/{id} {
+      allow read, write: if huisgenoot();
+    }
+    // dagboek: foto's als bewijs (verkleinde JPEG als tekst). Enkel op je eigen naam plaatsen,
+    // iedereen mag reageren (veld r), enkel de maker mag de foto wissen
+    match /foto/{id} {
+      allow read: if huisgenoot();
+      allow create: if huisgenoot() && request.resource.data.by == naam()
+        && request.resource.data.img is string && request.resource.data.img.size() < 900000;
+      allow update: if huisgenoot()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r', 'n']);
+      allow delete: if huisgenoot() && resource.data.by == naam();
+      // reacties onder een foto: tekst en/of een eigen foto, enkel je eigen reactie wissen
+      match /reactie/{rid} {
+        allow read: if huisgenoot();
+        allow create: if huisgenoot() && request.resource.data.by == naam()
+          && request.resource.data.t is string && request.resource.data.t.size() <= 500
+          && (!('img' in request.resource.data)
+              || (request.resource.data.img is string && request.resource.data.img.size() < 900000));
+        allow delete: if huisgenoot() && resource.data.by == naam();
+      }
+    }
   }
 }

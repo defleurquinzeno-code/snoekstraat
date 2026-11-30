@@ -31,8 +31,6 @@ export const WASTE: Record<string, { l: string; c: string }> = {
   REST: { l: 'Rest', c: '#555' }, PMD: { l: 'PMD', c: '#1f6fd1' }, GFT: { l: 'GFT', c: '#2f9d3a' },
   PAPIER: { l: 'Papier', c: '#b07a2a' }, GLAS: { l: 'Glas', c: '#6b8a9b' }, KERSTBOMEN: { l: 'Kerstboom', c: '#1b6b3a' },
 }
-const CLEAN = ['Badkamer + toilet', 'Keuken: aanrecht, kookplaat, spoelbak', 'Vloeren: stofzuigen + dweilen']
-const MONTHLY = ['Koelkast leeg + uitkuisen', 'Microgolf + oven', 'Filters dampkap/vaatwasser + afvoeren']
 
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const addD = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
@@ -41,26 +39,44 @@ export const MON = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep
 export const fmt = (d: Date) => `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`
 export const weekIdx = (d: Date) => Math.floor(Math.round((+d - +START) / 864e5) / 7)
 
+// Vaste quests per week. Planten en poetsen zitten niet meer hier maar in CARE (healthbars).
 export type Quest = { d: Date; k: string; t: string; s: string; pts: number; who?: string; tags?: string[] }
 export function quests(w: number): Quest[] {
-  const mon = addD(START, w * 7), wed = addD(mon, 2), thu = addD(mon, 3), sat = addD(mon, 5), sun = addD(mon, 6)
+  const mon = addD(START, w * 7), wed = addD(mon, 2), thu = addD(mon, 3)
   const o: Quest[] = []
   if (w === 0) o.push({ d: addD(mon, 1), k: 'bonsai-redden', t: 'Red de bonsai', s: 'Krastest, dan 10–15 min dompelen', pts: 20 })
   const g = IVAGO[iso(thu)]
   o.push({ d: wed, k: 'vuilnis', t: 'Vuilnis buiten', s: g ? 'IVAGO haalt donderdag op' : 'Kalender na maart: check ivago.be', tags: g ?? [], who: ROT[w % 3], pts: 15 })
-  o.push({ d: wed, k: 'bonsai', t: 'Bonsai checken', s: 'Droog? Dompelen.', pts: 5 })
-  if (w % 2 === 0) CLEAN.forEach((c, i) => o.push({ d: sat, k: 'poets' + i, t: c, s: 'Poetsbeurt', who: ROT[(i + w / 2) % 3], pts: 25 }))
-  if (sat.getDate() <= 7) {
-    const m = (sat.getFullYear() - 2026) * 12 + sat.getMonth() - 11
-    MONTHLY.forEach((c, i) => o.push({ d: sat, k: 'maand' + i, t: c, s: 'Maandklus', who: ROT[(i + m + 1) % 3], pts: 30 }))
-  }
-  o.push(w % 2 === 0
-    ? { d: sun, k: 'planten', t: 'Planten water: grote ronde', s: 'Lepelplant, bonsai, monstera, 2 strelitzia’s, ficus', pts: 15 }
-    : { d: sun, k: 'planten', t: 'Planten water', s: 'Lepelplant + bonsai', pts: 8 })
-  if (sun.getDate() <= 7) o.push({ d: sun, k: 'euphorbia', t: 'Euphorbia’s checken', s: 'Enkel water als ze kurkdroog zijn', pts: 5 })
   return o.sort((a, b) => +a.d - +b.d)
 }
 export const qkey = (q: Quest) => iso(q.d) + ':' + q.k
+
+/* ---------- Onderhoud met healthbar (planten + kuislijst) ----------
+   Elk ding heeft een interval (`every` dagen). De health zakt van 100 (net gedaan) naar 0
+   na every × GRACE dagen. Doen mag pas vanaf `open` × every dagen (geen snokkers farmen).
+   Afvinken bewaart `klaar/{datum}:{k}`; de laatste zo'n sleutel bepaalt de health.
+   `hp0` = beginhealth zolang er nog niets bijgehouden is. `rot` = startpositie in de beurtrol. */
+export type Care = { k: string; n: string; s: string; every: number; open: number; pts: number; hp0: number; rot?: number }
+export const GRACE = 1.5
+const DAY = 864e5
+export const CHORES: Care[] = [
+  { k: 'taak-badkamer', n: 'Badkamer + toilet', s: 'Lavabo, douche, wc, spiegel, vloer', every: 14, open: 0.7, pts: 25, hp0: 45, rot: 0 },
+  { k: 'taak-keuken', n: 'Keuken', s: 'Aanrecht, kookplaat, spoelbak', every: 14, open: 0.7, pts: 25, hp0: 45, rot: 1 },
+  { k: 'taak-vloeren', n: 'Vloeren', s: 'Stofzuigen + dweilen', every: 14, open: 0.7, pts: 25, hp0: 45, rot: 2 },
+  { k: 'taak-koelkast', n: 'Koelkast', s: 'Leegmaken + uitkuisen', every: 28, open: 0.7, pts: 30, hp0: 60, rot: 1 },
+  { k: 'taak-oven', n: 'Microgolf + oven', s: 'Binnenkant ontvetten', every: 28, open: 0.7, pts: 30, hp0: 60, rot: 2 },
+  { k: 'taak-filters', n: 'Filters + afvoeren', s: 'Dampkap, vaatwasser, afvoeren', every: 28, open: 0.7, pts: 30, hp0: 60, rot: 0 },
+]
+const day0 = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return +d }
+/** Health en venster van één ding. `last` = tijdstip van de laatste keer (of null). */
+export function careState(c: Care, last: number | null, now: number) {
+  const base = last != null ? day0(last) : +START - (1 - c.hp0 / 100) * c.every * GRACE * DAY
+  const days = (now - base) / DAY
+  const hp = Math.max(0, Math.min(100, Math.round(100 * (1 - days / (c.every * GRACE)))))
+  const opens = base + c.open * c.every * DAY, due = base + c.every * DAY
+  return { hp, open: now >= opens, late: now >= due, opens: new Date(opens), due: new Date(due) }
+}
+export const hpColor = (hp: number) => hp > 66 ? 'bg-green-500' : hp > 33 ? 'bg-yellow-400' : 'bg-red-500'
 
 // Winkel: elk item is een LPC-laag (sprites/<sprite>.png) of de huissnoek
 export type Item = { id: string; slot: string; n: string; p: number; d: string; sprite?: string }
@@ -84,14 +100,15 @@ export const XPL = 60
 
 // Pixelplanten 16x16
 export const PAL: Record<string, string> = { g: '#3fae4a', G: '#1f6e34', w: '#ffffff', b: '#7a4a22', t: '#d9774a', T: '#a8512c', u: '#2f6fd1', U: '#1c4a96', k: '#6f8f86', K: '#4a6560', y: '#d9c27a', d: '#9a8a3a', o: '#f2f2f2', O: '#bcbcbc', r: '#b83a2a' }
-export type Plant = { id: string; n: string; l: string; hp: number; w: string; sad?: number; m: string[] }
+// Planten zijn ook Care: water geven vult de healthbar (sleutel `water-<id>`, zelfde als vroeger)
+export type Plant = Care & { id: string; l: string; m: string[] }
 export const PLANTS: Plant[] = [
-  { id: 'p1', n: 'Lepelplant', l: 'Spathiphyllum', hp: 95, w: 'Elke zondag.', m: ['.......ww.......', '......www.......', '.......w..G.....', '...G...g.GG.....', '..GG..Gg.Gg..G..', '..Gg.GGg.gg.GG..', '...gGgGggg.Ggg..', '...ggGgGgGgGg...', '....gGgggGgG....', '.....ggGggg.....', '...tttttttttt...', '...TTTTTTTTTT...', '....tttttttt....', '....tttttttt....', '.....tttttt.....', '....TTTTTTTT....'] },
-  { id: 'p2', n: 'Paradijsvogel', l: 'Strelitzia nicolai', hp: 90, w: 'Om de 2 zondagen.', m: ['......GG........', '.....GggG...GG..', '.....GggG..GggG.', '.GG..GggG..GggG.', 'GggG.GggG..GgG..', 'GggG..GG..GgG...', '.GgG..g...g.....', '..GG..g..g..GG..', '....g.g.g..GggG.', '.....ggg...GgG..', '....tttttttt....', '....TTTTTTTT....', '.....tttttt.....', '.....tttttt.....', '.....tttttt.....', '.....TTTTTT.....'] },
-  { id: 'p3', n: 'Euphorbia', l: 'Euphorbia trigona', hp: 95, w: '1e zondag v/d maand, enkel kurkdroog.', m: ['......G..G......', '.....GgG.Gg.....', '.....GgG.Gg.....', '.....GgG.GgG....', '..G..GgG.GgG....', '.GgG.GgG.GgG.G..', '.GgG.GgG.GgGGg..', '.GgGGgGG.GgGGg..', '..GgGgG..GgGg...', '..GgGgG..GgGg...', '...GgGG..GgG....', '...uuuuuuuuuu...', '...UuuuuuuuuU...', '....uuuuuuuu....', '....uuuuuuuu....', '.....UUUUUU.....'] },
-  { id: 'p4', n: 'Paradijsvogel II', l: 'Strelitzia (aan stokken)', hp: 45, w: 'Om de 2 zondagen. Meer licht!', sad: 1, m: ['..GGG...y.......', '.GgggGG.y.......', 'GggG..GGy.......', 'GG.....gy.......', '.......gy.......', '...GGG.gy.......', '..GgggGgy.......', '.GgG...gy.......', '.G.....gyGG.....', '.......gyGgG....', '......bgyb......', '....kkkkkkkk....', '....KkkkkkkK....', '....kkkkkkkk....', '.....kkkkkk.....', '.....KKKKKK.....'] },
-  { id: 'p5', n: 'Bonsai', l: 'Chinese iep', hp: 12, w: 'Wo + zo voelen; droog = dompelen.', sad: 2, m: ['................', '....d.d..d.d....', '...dbd.dd.dbd...', '..d.bdd.bd.b.d..', '...d.b.dbdb.d...', '.....bb.bbd.....', '......bbb.......', '.......b........', '.......b........', '.......b........', '.......bb.......', '..uuuuuuuuuuuu..', '..UuuuuuuuuuuU..', '...UUUUUUUUUU...', '................', '................'] },
-  { id: 'p6', n: 'Mini-euphorbia', l: 'Euphorbia trigona', hp: 60, w: '1e zondag v/d maand. Check op spint.', sad: 1, m: ['................', '.......G........', '......GgG.......', '......GgGG......', '.....GGgGgG.....', '......GgG.......', '.....GGgGG......', '......GgGG......', '.....GGgG.......', '......GgG.......', '......GgG.......', '....rrrrrrrr....', '....oooooooo....', '....oooooooo....', '....oooooooo....', '....OOOOOOOO....'] },
-  { id: 'p7', n: 'Monstera', l: 'Monstera deliciosa', hp: 90, w: 'Om de 2 zondagen.', m: ['..GGGG....GGG...', '.GgGgGG..GgGgG..', '.Gg.ggG.GGg.gG..', '.GgGg.G.Gg.GgG..', '..GGgGG..GgGG...', '....g..GG.g.....', '...G.gGggG.g....', '..GgGg.gg.GgG...', '..Gg.G.g..G.gG..', '...GG..g...GG...', '....tttttttt....', '....TTTTTTTT....', '....tttttttt....', '.....tttttt.....', '.....tttttt.....', '.....TTTTTT.....'] },
-  { id: 'p8', n: 'Ficus Audrey', l: 'Ficus benghalensis', hp: 50, w: 'Om de 2 zondagen. Dichter bij het raam.', sad: 1, m: ['........G.......', '.......GgG..G...', '......GgG..GgG..', '...GG..g..GgG...', '..GgG..gbGG.....', '...GG.gb..g.....', '.....g.b...G....', '......Gb..GgG...', '.....GgG..GgG...', '......Gb...G....', '.......b........', '....KKKKKKKK....', '....KkkkkkkK....', '....KkkkkkkK....', '.....KkkkkK.....', '.....KKKKKK.....'] },
+  { id: 'p1', n: 'Lepelplant', l: 'Spathiphyllum', k: 'water-p1', s: 'Wekelijks. Voel eerst aan de grond.', every: 7, open: 0.7, pts: 3, hp0: 95, m: ['.......ww.......', '......www.......', '.......w..G.....', '...G...g.GG.....', '..GG..Gg.Gg..G..', '..Gg.GGg.gg.GG..', '...gGgGggg.Ggg..', '...ggGgGgGgGg...', '....gGgggGgG....', '.....ggGggg.....', '...tttttttttt...', '...TTTTTTTTTT...', '....tttttttt....', '....tttttttt....', '.....tttttt.....', '....TTTTTTTT....'] },
+  { id: 'p2', n: 'Paradijsvogel', l: 'Strelitzia nicolai', k: 'water-p2', s: 'Om de 2 weken.', every: 14, open: 0.7, pts: 3, hp0: 90, m: ['......GG........', '.....GggG...GG..', '.....GggG..GggG.', '.GG..GggG..GggG.', 'GggG.GggG..GgG..', 'GggG..GG..GgG...', '.GgG..g...g.....', '..GG..g..g..GG..', '....g.g.g..GggG.', '.....ggg...GgG..', '....tttttttt....', '....TTTTTTTT....', '.....tttttt.....', '.....tttttt.....', '.....tttttt.....', '.....TTTTTT.....'] },
+  { id: 'p3', n: 'Euphorbia', l: 'Euphorbia trigona', k: 'water-p3', s: 'Maandelijks, enkel als de grond kurkdroog is.', every: 28, open: 0.8, pts: 3, hp0: 95, m: ['......G..G......', '.....GgG.Gg.....', '.....GgG.Gg.....', '.....GgG.GgG....', '..G..GgG.GgG....', '.GgG.GgG.GgG.G..', '.GgG.GgG.GgGGg..', '.GgGGgGG.GgGGg..', '..GgGgG..GgGg...', '..GgGgG..GgGg...', '...GgGG..GgG....', '...uuuuuuuuuu...', '...UuuuuuuuuU...', '....uuuuuuuu....', '....uuuuuuuu....', '.....UUUUUU.....'] },
+  { id: 'p4', n: 'Paradijsvogel II', l: 'Strelitzia (aan stokken)', k: 'water-p4', s: 'Om de 2 weken. Meer licht!', every: 14, open: 0.7, pts: 3, hp0: 45, m: ['..GGG...y.......', '.GgggGG.y.......', 'GggG..GGy.......', 'GG.....gy.......', '.......gy.......', '...GGG.gy.......', '..GgggGgy.......', '.GgG...gy.......', '.G.....gyGG.....', '.......gyGgG....', '......bgyb......', '....kkkkkkkk....', '....KkkkkkkK....', '....kkkkkkkk....', '.....kkkkkk.....', '.....KKKKKK.....'] },
+  { id: 'p5', n: 'Bonsai', l: 'Chinese iep', k: 'water-p5', s: 'Om de 3–4 dagen voelen; droog = dompelen.', every: 4, open: 0.5, pts: 3, hp0: 12, m: ['................', '....d.d..d.d....', '...dbd.dd.dbd...', '..d.bdd.bd.b.d..', '...d.b.dbdb.d...', '.....bb.bbd.....', '......bbb.......', '.......b........', '.......b........', '.......b........', '.......bb.......', '..uuuuuuuuuuuu..', '..UuuuuuuuuuuU..', '...UUUUUUUUUU...', '................', '................'] },
+  { id: 'p6', n: 'Mini-euphorbia', l: 'Euphorbia trigona', k: 'water-p6', s: 'Maandelijks. Check op spint.', every: 28, open: 0.8, pts: 3, hp0: 60, m: ['................', '.......G........', '......GgG.......', '......GgGG......', '.....GGgGgG.....', '......GgG.......', '.....GGgGG......', '......GgGG......', '.....GGgG.......', '......GgG.......', '......GgG.......', '....rrrrrrrr....', '....oooooooo....', '....oooooooo....', '....oooooooo....', '....OOOOOOOO....'] },
+  { id: 'p7', n: 'Monstera', l: 'Monstera deliciosa', k: 'water-p7', s: 'Om de 2 weken.', every: 14, open: 0.7, pts: 3, hp0: 90, m: ['..GGGG....GGG...', '.GgGgGG..GgGgG..', '.Gg.ggG.GGg.gG..', '.GgGg.G.Gg.GgG..', '..GGgGG..GgGG...', '....g..GG.g.....', '...G.gGggG.g....', '..GgGg.gg.GgG...', '..Gg.G.g..G.gG..', '...GG..g...GG...', '....tttttttt....', '....TTTTTTTT....', '....tttttttt....', '.....tttttt.....', '.....tttttt.....', '.....TTTTTT.....'] },
+  { id: 'p8', n: 'Ficus Audrey', l: 'Ficus benghalensis', k: 'water-p8', s: 'Om de 2 weken. Dichter bij het raam.', every: 14, open: 0.7, pts: 3, hp0: 50, m: ['........G.......', '.......GgG..G...', '......GgG..GgG..', '...GG..g..GgG...', '..GgG..gbGG.....', '...GG.gb..g.....', '.....g.b...G....', '......Gb..GgG...', '.....GgG..GgG...', '......Gb...G....', '.......b........', '....KKKKKKKK....', '....KkkkkkkK....', '....KkkkkkkK....', '.....KkkkkK.....', '.....KKKKKK.....'] },
 ]

@@ -30,5 +30,8 @@ desktop.ini
 !.vscode/extensions.json
 .idea/
 
+# Privé: foto's, schetsen en plan van het huis (horen in Firestore, niet in de openbare repo)
+prive/
+
 # Lokale instellingen van Claude Code
 .claude/settings.local.json
