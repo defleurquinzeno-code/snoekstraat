@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import './update'
 
 // Niet zoomen: iOS negeert user-scalable=no, dus knijpen en ctrl+scrollen (trackpad) hier tegenhouden
 const stop = (e: Event) => e.preventDefault()
