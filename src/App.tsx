@@ -12,6 +12,7 @@ import Avatar, { LookContext } from './Avatar'
 import Uiterlijk from './Uiterlijk'
 import type { Eq } from './Avatar'
 import credits from './credits.json'
+import { BOUW } from './update'
 import Eten from './Eten'
 import Prestaties from './Prestaties'
 import Meldingen from './Meldingen'
@@ -602,6 +603,7 @@ export default function App() {
           <Button variant="outline" onClick={() => setShowCredits(v => !v)}>Credits</Button>
           <Button variant="outline" onClick={() => signOut(auth)}>Uitloggen</Button>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">Versie van {BOUW}</p>
         {showCredits && <div className="mt-4 text-xs text-muted-foreground">
           <p className="mb-2">Interface: <a className="underline" href="https://github.com/TheOrcDev/8bitcn-ui">8bitcn/ui</a> (MIT). Personages: <a className="underline" href="https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator">Universal LPC Spritesheet Character Generator</a>, kleuren aangepast. Volledige lijst van makers en licenties (CC-BY-SA, GPL, OGA-BY, CC0) in het CREDITS-bestand van dat project. Gebruikte onderdelen:</p>
           <ul className="list-disc space-y-1 pl-5">{credits.map(c => <li key={c.f}>{c.f}: {c.a} ({c.l})</li>)}</ul>
