@@ -25,6 +25,16 @@ export function standaard(n: string, d: string): Aanwezig {
   return { d, by: n, s: byName[n]?.away ? 'weg' : 'thuis', g: 0, at: 0 }
 }
 
+// eigen aanwezigheid bewaren (ook gebruikt door het Bord)
+export async function zetAanwezig(me: string, cur: Aanwezig, patch: Partial<Aanwezig>) {
+  const d = cur.d, next: Aanwezig = { ...cur, ...patch, d, by: me, at: Date.now() }
+  // velden die niet bij de status horen weglaten
+  const out: Record<string, unknown> = { d, by: me, s: next.s, g: Math.max(0, Math.min(10, next.g || 0)), at: next.at }
+  if (next.s === 'laat' && next.uur) out.uur = next.uur
+  if (next.s !== 'thuis' && next.r) out.r = next.r.slice(0, 80)
+  await setDoc(doc(db, 'aanwezig', d + '_' + me), out)
+}
+
 type Props = {
   me: string
   run: (fn: () => Promise<void>) => Promise<void>
@@ -54,14 +64,7 @@ export default function Eten({ me, run, award, done, lijst, eqOf, dagen = DAGEN 
   }, [van])
 
   const status = (n: string, d: string) => aw[d + '_' + n] ?? standaard(n, d)
-  async function zet(d: string, patch: Partial<Aanwezig>) {
-    const cur = status(me, d), next: Aanwezig = { ...cur, ...patch, d, by: me, at: Date.now() }
-    // velden die niet bij de status horen weglaten
-    const out: Record<string, unknown> = { d, by: me, s: next.s, g: Math.max(0, Math.min(10, next.g || 0)), at: next.at }
-    if (next.s === 'laat' && next.uur) out.uur = next.uur
-    if (next.s !== 'thuis' && next.r) out.r = next.r.slice(0, 80)
-    await setDoc(doc(db, 'aanwezig', d + '_' + me), out)
-  }
+  const zet = (d: string, patch: Partial<Aanwezig>) => zetAanwezig(me, status(me, d), patch)
 
   const days = Array.from({ length: dagen }, (_, i) => addD(today, i))
   return <section>

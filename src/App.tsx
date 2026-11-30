@@ -14,7 +14,9 @@ import type { Eq } from './Avatar'
 import credits from './credits.json'
 import { BOUW } from './update'
 import Eten from './Eten'
+import Bord from './Bord'
 import Prestaties from './Prestaties'
+import Winkel from './Winkel'
 import Meldingen from './Meldingen'
 import Lade from './Lade'
 import Vandaag, { type Item } from './Vandaag'
@@ -556,9 +558,10 @@ export default function App() {
 
       {/* ETEN */}
       {tab === 'eten' && <section>
-        <Sub v={sub.eten} set={v => go('eten', v)} opts={[['vanavond', 'Vanavond'], ['week', 'Week'], ['lijst', `Lijst${opLijst ? ' · ' + opLijst : ''}`]]} />
+        <Sub v={sub.eten} set={v => go('eten', v)} opts={[['vanavond', 'Vanavond'], ['week', 'Week'], ['bord', 'Bord'], ['lijst', `Lijst${opLijst ? ' · ' + opLijst : ''}`]]} />
         {sub.eten === 'vanavond' && <Eten me={me} run={guard} award={award} done={done} lijst={list} eqOf={n => stats[n]?.eq ?? {}} dagen={1} />}
         {sub.eten === 'week' && <Eten me={me} run={guard} award={award} done={done} lijst={list} eqOf={n => stats[n]?.eq ?? {}} />}
+        {sub.eten === 'bord' && <Bord me={me} run={guard} eqOf={n => stats[n]?.eq ?? {}} />}
         {sub.eten === 'lijst' && <>
           <form className="mb-4 flex gap-3" onSubmit={e => { e.preventDefault(); const t = newItem.trim(); if (!t) return; guard(async () => { await addDoc(collection(db, 'lijst'), { t: t.slice(0, 80), by: me, done: false, at: Date.now() }); setNewItem('') }) }}>
             <Input value={newItem} onChange={e => setNewItem(e.target.value)} placeholder="Wat is er op?" maxLength={80} className="text-base" />
@@ -643,27 +646,7 @@ export default function App() {
         {sub.ik === 'kleerkast' && <>
           <Uiterlijk p={byName[me]} eq={my.eq} look={looks[me] ?? {}}
             save={lk => guard(async () => { await setDoc(doc(db, 'look', me), lk); setLooks(o => ({ ...o, [me]: lk })) })} />
-          <h2 className="mt-6 font-pixel text-xl font-bold">Winkel</h2>
-          <p className="mb-3 text-sm text-muted-foreground">Je hebt {my.bal} snokkers. Gekocht = meteen aan; tik nog eens om uit of aan te doen.</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {SHOP.map(it => {
-              const own = my.owned.includes(it.id), on = my.eq[it.slot] === it.id
-              return <Card key={it.id} className={on ? 'border-ok' : ''}>
-                <CardContent className="flex h-full flex-col items-center gap-1 p-2 text-center">
-                  <Avatar p={byName[me]} eq={{ ...my.eq, [it.slot]: it.id }} size={80} label={it.n} />
-                  <b className="font-pixel text-base">{it.n}</b>
-                  <small className="min-h-8 text-xs text-muted-foreground">{it.d}</small>
-                  <Button className="mt-auto" variant={own ? 'outline' : 'default'} disabled={!own && my.bal < it.p}
-                    onClick={() => guard(async () => {
-                      const owned = [...my.owned], eq = { ...my.eq }
-                      if (!own) { if (my.bal < it.p) return; owned.push(it.id); eq[it.slot] = it.id; say(`${it.n} gekocht!`) }
-                      else if (on) delete eq[it.slot]; else eq[it.slot] = it.id
-                      await setDoc(doc(db, 'kast', me), { owned, eq, meubels: my.meubels })
-                    })}>{own ? (on ? 'Uitdoen' : 'Aandoen') : `Koop · ${it.p}`}</Button>
-                </CardContent>
-              </Card>
-            })}
-          </div>
+          <Winkel me={me} p={byName[me]} my={my} run={guard} say={say} />
         </>}
         {sub.ik === 'prijzen' && <Prestaties me={me} done={done} stats={stats} lijst={list} />}
         {sub.ik === 'instellingen' && <>

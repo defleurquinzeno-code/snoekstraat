@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/8bit/card'
 import { Progress } from '@/components/ui/8bit/progress'
 import Avatar from './Avatar'
 import type { Eq } from './Avatar'
-import { PEOPLE, byName, iso, addD, START, PLANTS, SHOP, careState, weekIdx } from './data'
+import { PEOPLE, byName, iso, addD, START, PLANTS, careState, weekIdx } from './data'
 import { standaard, type Aanwezig } from './Eten'
 import { leesVangst, type Vangst } from './Zee'
 
@@ -37,7 +37,7 @@ export const ACH: Ach[] = [
   { id: 'chef', i: '👨‍🍳', n: 'Chef van de Snoekstraat', d: 'Kook voor het huis', f: 'koken', tiers: [1, 10, 30] },
   { id: 'kocht', i: '🛒', n: 'Boodschapper', d: 'Koop iets van de lijst', f: 'kocht', tiers: [10, 50, 150] },
   { id: 'rijk', i: '🪙', n: 'Snokkerbaron', d: 'Verdien snokkers', f: 'earned', tiers: [250, 1000, 3000] },
-  { id: 'mode', i: '👑', n: 'Modekoning', d: 'Koop kleren in de winkel', f: 'items', tiers: [1, 5, 13] },
+  { id: 'mode', i: '👑', n: 'Modekoning', d: 'Koop kleren in de winkel', f: 'items', tiers: [1, 10, 30] },
   { id: 'meubel', i: '🛋', n: 'Binnenhuisarchitect', d: 'Richt je kamer in', f: 'meubels', tiers: [1, 5, 15] },
   { id: 'thuis', i: '🏠', n: 'Huismus', d: 'Dagen op rij thuis gegeten', f: 'thuisReeks', tiers: [7, 30, 90] },
   { id: 'weg', i: '🧳', n: 'Wereldreiziger', d: 'Dagen op rij afgemeld', f: 'wegReeks', tiers: [3, 7, 14] },
@@ -57,14 +57,15 @@ export const ACH: Ach[] = [
   { id: 'vampier', i: '🦇', n: 'Vampier', d: 'Laat thuis rond 3 uur of later', f: 'vampier', tiers: [1], h: 'Thuis voor de zon opkomt.' },
   { id: 'zoon', i: '🚆', n: 'Verloren zoon', d: '5 keer thuis terwijl je standaard weg bent', f: 'zoon', tiers: [1], h: 'Brussel laat hem gaan.' },
   { id: 'blut', i: '💸', n: 'Blut', d: 'Exact 0 snokkers over na een aankoop', f: 'blut', tiers: [1], h: 'Elke laatste cent.' },
-  { id: 'pauw', i: '🦚', n: 'Pauw', d: 'Alle kledingslots tegelijk aan', f: 'pauw', tiers: [1], h: 'Meer is meer.' },
+  { id: 'pauw', i: '🦚', n: 'Pauw', d: 'Van kop tot teen aangekleed: hoed, bril, nek, shirt, trui, jas, broek en schoenen', f: 'pauw', tiers: [1], h: 'Meer is meer.' },
   { id: 'hamster', i: '🐹', n: 'Hamsteraar', d: '15 of meer items van jou tegelijk op de lijst', f: 'hamster', tiers: [1], h: 'Voor de winter.' },
   { id: 'aagje', i: '🕵️', n: 'Nieuwsgierig aagje', d: 'De prijzenkast van alle huisgenoten bekeken', f: 'aagje', tiers: [1], h: 'Kijken mag, toch?' },
   { id: 'snoekweek', i: '🐟', n: 'Snoek van de week', d: 'Een week lang de meeste snokkers van het huis', f: 'snoekWeek', tiers: [1, 3, 10], h: 'De grootste vis in de vijver.' },
   { id: 'visser', i: '🎣', n: 'Visser', d: '50 vissen in het kanaal aangetikt', f: 'visser', tiers: [50], h: 'Er zwemt meer in het kanaal dan je denkt.' },
   { id: 'goudvis', i: '✨', n: 'Gouden vis', d: 'De zeldzame gouden vis gevangen', f: 'goudvis', tiers: [1], h: 'Soms glinstert er iets in het water.' },
 ]
-const SLOTS = [...new Set(SHOP.map(s => s.slot))]
+// Pauw: van kop tot teen aangekleed (de echte kledingslots, niet zwaard of huisdier)
+const SLOTS = ['hat', 'face', 'nek', 'shirt', 'trui', 'jas', 'legs', 'feet']
 const FRIET = /friet|frietkot|pizza|kebab|durum|dürüm|frituur/i
 
 /** behaalde trap (0 = nog niets, 1 = brons, …) */

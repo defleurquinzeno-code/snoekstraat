@@ -78,22 +78,72 @@ export function careState(c: Care, last: number | null, now: number) {
 }
 export const hpColor = (hp: number) => hp > 66 ? 'bg-green-500' : hp > 33 ? 'bg-yellow-400' : 'bg-red-500'
 
-// Winkel: elk item is een LPC-laag (sprites/<sprite>.png) of de huissnoek
-export type Item = { id: string; slot: string; n: string; p: number; d: string; sprite?: string }
+// Winkel: elk item is een LPC-laag (sprites/<sprite>.png) of de huissnoek. `c` = kleur die over de
+// (meestal witte) sprite gelegd wordt (zie tinted() in Avatar.tsx). `cat` = afdeling in de winkel.
+// Nieuwe items of slots ook toevoegen in firestore.rules (kast) en de credits in src/credits.json.
+export type Cat = 'tshirt' | 'trui' | 'jas' | 'broek' | 'schoen' | 'acc'
+export const CATS: [Cat, string][] = [['tshirt', 'T-shirts'], ['trui', 'Truien'], ['jas', 'Jassen'], ['broek', 'Broeken'], ['schoen', 'Schoenen'], ['acc', 'Accessoires']]
+export type Item = { id: string; slot: string; n: string; p: number; d: string; sprite?: string; c?: string; cat: Cat }
 export const SHOP: Item[] = [
-  { id: 'pet', slot: 'hat', n: 'Pet', p: 40, d: 'Blauwe pet, recht op het hoofd.', sprite: 'pet' },
-  { id: 'bril', slot: 'face', n: 'Zonnebril', p: 50, d: 'Ook binnen. Zeker binnen.', sprite: 'bril' },
-  { id: 'muts', slot: 'hat', n: 'Kerstmuts', p: 60, d: 'Seizoensgebonden. Of niet.', sprite: 'muts' },
-  { id: 'baard', slot: 'beard', n: 'Baard', p: 60, d: 'Wijsheid groeit op je kin.' },
-  { id: 'streep', slot: 'shirt', n: 'Gestreept hemd', p: 80, d: 'Voor als er bezoek komt.', sprite: 'shirt_streep' },
-  { id: 'hoge', slot: 'hat', n: 'Hoge hoed', p: 90, d: 'Heer van de Snoekstraat.', sprite: 'hoge' },
-  { id: 'cape', slot: 'back', n: 'Rode cape', p: 120, d: 'Superheld van de afwas.' },
-  { id: 'zwaard', slot: 'hand', n: 'Zwaard', p: 150, d: 'Tegen stofkonijnen.', sprite: 'zwaard' },
-  { id: 'snoek', slot: 'pet', n: 'Huissnoek', p: 150, d: 'Een snoek als huisdier. Logisch.' },
-  { id: 'viking', slot: 'hat', n: 'Vikinghelm', p: 180, d: 'Voor de zwaarste vuilniszakken.', sprite: 'viking' },
-  { id: 'goud', slot: 'shirt', n: 'Gouden shirt', p: 200, d: 'Bling.', sprite: 'shirt_goud' },
-  { id: 'kroon', slot: 'hat', n: 'Kroon', p: 250, d: 'De koning van het huis.', sprite: 'kroon' },
-  { id: 'harnas', slot: 'armor', n: 'Ridderharnas', p: 300, d: 'Sterker. Onverwoestbaar bij de poetsbeurt.', sprite: 'harnas' },
+  // t-shirts en hemden
+  { id: 'marcel', cat: 'tshirt', slot: 'shirt', n: 'Marcelleke', p: 40, d: 'Het nationale kledingstuk.', sprite: 't_marcel', c: '#e9e6dc' },
+  { id: 'vhals', cat: 'tshirt', slot: 'shirt', n: 'V-hals', p: 50, d: 'Diep genoeg.', sprite: 't_vhals', c: '#262628' },
+  { id: 'polo', cat: 'tshirt', slot: 'shirt', n: 'Polo', p: 70, d: 'Kraagje omhoog.', sprite: 't_polo', c: '#3f8f45' },
+  { id: 'streep', cat: 'tshirt', slot: 'shirt', n: 'Gestreept hemd', p: 80, d: 'Voor als er bezoek komt.', sprite: 'shirt_streep' },
+  { id: 'hawai', cat: 'tshirt', slot: 'shirt', n: 'Hawaïhemd', p: 90, d: 'Altijd vakantie.', sprite: 't_hawai', c: '#e07a2b' },
+  { id: 'goud', cat: 'tshirt', slot: 'shirt', n: 'Gouden shirt', p: 200, d: 'Bling.', sprite: 'shirt_goud' },
+  // truien (over je t-shirt)
+  { id: 'trui', cat: 'trui', slot: 'trui', n: 'Trui', p: 80, d: 'Warm en braaf.', sprite: 'tr_vhals', c: '#22305a' },
+  { id: 'rugby', cat: 'trui', slot: 'trui', n: 'Rugbytrui', p: 90, d: 'Scrum aan het aanrecht.', sprite: 'tr_rugby', c: '#3f8f45' },
+  { id: 'cardigan', cat: 'trui', slot: 'trui', n: 'Cardigan', p: 100, d: 'Opa-chic.', sprite: 'tr_cardigan', c: '#b59a6a' },
+  { id: 'kersttrui', cat: 'trui', slot: 'trui', n: 'Kersttrui', p: 120, d: 'Ho ho hoe warm.', sprite: 'tr_kerst', c: '#8e1f1a' },
+  // jassen en pakken
+  { id: 'salopette', cat: 'jas', slot: 'jas', n: 'Salopette', p: 130, d: 'Klusjesman van dienst.', sprite: 'j_salopette', c: '#4a6a95' },
+  { id: 'frak', cat: 'jas', slot: 'jas', n: 'Geklede jas', p: 180, d: 'Voor het galabal.', sprite: 'j_frock' },
+  { id: 'leer', cat: 'jas', slot: 'jas', n: 'Leren jas', p: 200, d: 'Rebel zonder reden.', sprite: 'j_leer' },
+  { id: 'trench', cat: 'jas', slot: 'jas', n: 'Trenchcoat', p: 220, d: 'Detective van de Snoekstraat.', sprite: 'j_trench' },
+  { id: 'kerstman', cat: 'jas', slot: 'jas', n: 'Kerstmanpak', p: 250, d: 'Cadeautjes niet inbegrepen.', sprite: 'j_santa' },
+  { id: 'cape', cat: 'jas', slot: 'back', n: 'Rode cape', p: 120, d: 'Superheld van de afwas.' },
+  { id: 'harnas', cat: 'jas', slot: 'armor', n: 'Ridderharnas', p: 300, d: 'Sterker. Onverwoestbaar bij de poetsbeurt.', sprite: 'harnas' },
+  // broeken
+  { id: 'jogging', cat: 'broek', slot: 'legs', n: 'Joggingbroek', p: 50, d: 'Zondagsuniform.', sprite: 'b_legging', c: '#4f5154' },
+  { id: 'kort', cat: 'broek', slot: 'legs', n: 'Korte broek', p: 60, d: 'Ook in januari.', sprite: 'b_short', c: '#9a8a5a' },
+  { id: 'opgerold', cat: 'broek', slot: 'legs', n: 'Opgerolde jeans', p: 70, d: 'Hip tot op de enkel.', sprite: 'b_cuffed', c: '#4a6a95' },
+  { id: 'net', cat: 'broek', slot: 'legs', n: 'Nette broek', p: 90, d: 'Voor het examen. Of de receptie.', sprite: 'b_formal', c: '#262628' },
+  { id: 'hotpants', cat: 'broek', slot: 'legs', n: 'Hotpants', p: 90, d: 'Voor de zomer van je leven.', sprite: 'b_hot', c: '#d8679e' },
+  { id: 'krijt', cat: 'broek', slot: 'legs', n: 'Krijtstreep', p: 120, d: 'Maffia-chic.', sprite: 'b_streep', c: '#22305a' },
+  { id: 'pof', cat: 'broek', slot: 'legs', n: 'Pofbroek', p: 130, d: 'Aladdin woont in de Snoekstraat.', sprite: 'b_pof', c: '#c8372d' },
+  // schoenen
+  { id: 'sokken', cat: 'schoen', slot: 'feet', n: 'Tennissokken', p: 20, d: 'Wit, hoog, trots.', sprite: 's_sokken' },
+  { id: 'pantoffels', cat: 'schoen', slot: 'feet', n: 'Pantoffels', p: 30, d: 'De belangrijkste schoenen van het huis.', sprite: 's_pantoffel', c: '#d8679e' },
+  { id: 'sandalen', cat: 'schoen', slot: 'feet', n: 'Sandalen', p: 40, d: 'Met kousen. Uiteraard.', sprite: 's_sandaal', c: '#7d4b27' },
+  { id: 'laarzen', cat: 'schoen', slot: 'feet', n: 'Laarzen', p: 70, d: 'Voor de regen in Gent. Dus altijd.', sprite: 's_laars', c: '#6b4a2e' },
+  { id: 'sneakers', cat: 'schoen', slot: 'feet', n: 'Witte sneakers', p: 80, d: 'Nooit op het gras.', sprite: 's_sneaker', c: '#e9e6dc' },
+  { id: 'cowboy', cat: 'schoen', slot: 'feet', n: 'Cowboylaarzen', p: 120, d: 'Yeehaw, Snoekstraat.', sprite: 's_cowboy', c: '#8a5a2b' },
+  // accessoires: hoofd
+  { id: 'zweetband', cat: 'acc', slot: 'hat', n: 'Zweetband', p: 30, d: 'Voor de zware poetsbeurten.', sprite: 'a_zweetband' },
+  { id: 'pet', cat: 'acc', slot: 'hat', n: 'Pet', p: 40, d: 'Blauwe pet, recht op het hoofd.', sprite: 'pet' },
+  { id: 'bandana', cat: 'acc', slot: 'hat', n: 'Bandana', p: 40, d: 'Stoer achter het fornuis.', sprite: 'a_bandana', c: '#c8372d' },
+  { id: 'muts', cat: 'acc', slot: 'hat', n: 'Kerstmuts', p: 60, d: 'Seizoensgebonden. Of niet.', sprite: 'muts' },
+  { id: 'hoge', cat: 'acc', slot: 'hat', n: 'Hoge hoed', p: 90, d: 'Heer van de Snoekstraat.', sprite: 'hoge' },
+  { id: 'bolhoed', cat: 'acc', slot: 'hat', n: 'Bolhoed', p: 100, d: 'Stille film, luide stijl.', sprite: 'a_bolhoed' },
+  { id: 'tovenaar', cat: 'acc', slot: 'hat', n: 'Tovenaarshoed', p: 160, d: 'De afwas verdwijnt. Soms.', sprite: 'a_tovenaar', c: '#7b4bb8' },
+  { id: 'viking', cat: 'acc', slot: 'hat', n: 'Vikinghelm', p: 180, d: 'Voor de zwaarste vuilniszakken.', sprite: 'viking' },
+  { id: 'kroon', cat: 'acc', slot: 'hat', n: 'Kroon', p: 250, d: 'De koning van het huis.', sprite: 'kroon' },
+  // accessoires: gezicht, nek, middel en de rest
+  { id: 'nerdbril', cat: 'acc', slot: 'face', n: 'Nerdbril', p: 40, d: 'Slim staat goed.', sprite: 'a_nerd' },
+  { id: 'rondebril', cat: 'acc', slot: 'face', n: 'Ronde bril', p: 45, d: 'Leest de handleiding wél.', sprite: 'a_rond' },
+  { id: 'bril', cat: 'acc', slot: 'face', n: 'Zonnebril', p: 50, d: 'Ook binnen. Zeker binnen.', sprite: 'bril' },
+  { id: 'ooglap', cat: 'acc', slot: 'face', n: 'Ooglapje', p: 60, d: 'Arrr, wie heeft de afwas laten staan?', sprite: 'a_ooglap' },
+  { id: 'sjaal', cat: 'acc', slot: 'nek', n: 'Sjaal', p: 50, d: 'Gentse winters.', sprite: 'a_sjaal' },
+  { id: 'das', cat: 'acc', slot: 'nek', n: 'Das', p: 60, d: 'Voor het sollicitatiegesprek.', sprite: 'a_das', c: '#c8372d' },
+  { id: 'strik', cat: 'acc', slot: 'nek', n: 'Strikje', p: 70, d: 'Shaken, not stirred.', sprite: 'a_strik', c: '#262628' },
+  { id: 'ketting', cat: 'acc', slot: 'nek', n: 'Gouden ketting', p: 150, d: 'Bling bling.', sprite: 'a_ketting' },
+  { id: 'riem', cat: 'acc', slot: 'riem', n: 'Leren riem', p: 40, d: 'Houdt alles op zijn plaats.', sprite: 'a_riem' },
+  { id: 'bretels', cat: 'acc', slot: 'riem', n: 'Bretellen', p: 60, d: 'De broek blijft hangen.', sprite: 'a_bretel', c: '#c8372d' },
+  { id: 'baard', cat: 'acc', slot: 'beard', n: 'Baard', p: 60, d: 'Wijsheid groeit op je kin.' },
+  { id: 'zwaard', cat: 'acc', slot: 'hand', n: 'Zwaard', p: 150, d: 'Tegen stofkonijnen.', sprite: 'zwaard' },
+  { id: 'snoek', cat: 'acc', slot: 'pet', n: 'Huissnoek', p: 150, d: 'Een snoek als huisdier. Logisch.' },
 ]
 /* Uiterlijk: gratis, los van de winkel. Bewaard in `look/{Naam}`; elke waarde is een id uit de lijsten
    hieronder (ook in firestore.rules). Leeg = de standaard van die huisgenoot. Kleuren worden op de

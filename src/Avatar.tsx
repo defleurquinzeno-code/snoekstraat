@@ -72,15 +72,21 @@ export function layers(p: Person, eq: Eq, lk: Look = {}): Layer[] {
   if (eq.back === 'cape') add('cape_bg')
   add('body', skin); add('head', skin)
   add('eyes_' + (['brown', 'blue', 'green'].includes(lk.eyes ?? '') ? lk.eyes : p.eyes))
-  add('pants_' + p.n, optC(CLOTH, lk.pc)); add('feet')
-  const shirt = it('shirt')?.sprite
-  if (shirt) add(shirt); else add('shirt_' + p.n, optC(CLOTH, lk.sc))
+  // winkelitem op een slot tekenen (met zijn kleur), anders de standaardlaag
+  const shop = (slot: string, std?: () => void) => { const x = it(slot); if (x?.sprite) add(x.sprite, x.c); else std?.() }
+  shop('legs', () => add('pants_' + p.n, optC(CLOTH, lk.pc)))
+  shop('feet', () => add('feet'))
+  shop('shirt', () => add('shirt_' + p.n, optC(CLOTH, lk.sc)))
+  shop('trui')   // over het t-shirt
+  shop('riem')   // riem of bretellen
   if (eq.armor) add('harnas')
+  shop('jas')
   if (eq.back === 'cape') add('cape_fg')
+  shop('nek')    // sjaal, das, strikje, ketting: over de jas
   if (eq.beard) add('beard_' + p.n, hc)
   if (!hair) add('hair_' + p.n, hc); else if (hair.sprite) add(hair.sprite, hc)
-  if (eq.face) add('bril')
-  const hat = it('hat'); if (hat?.sprite) add(hat.sprite)
+  shop('face')
+  shop('hat')
   if (eq.hand) add('zwaard')
   return L
 }

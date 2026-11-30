@@ -117,11 +117,12 @@ service cloud.firestore {
 
     // ---------- kast: enkel je eigen mannetje aankleden ----------
     function geldigeKast(d) {
-      let winkel = ['pet', 'bril', 'muts', 'baard', 'streep', 'hoge', 'cape', 'zwaard', 'snoek', 'viking', 'goud', 'kroon', 'harnas'];
-      let slots = ['hat', 'face', 'beard', 'shirt', 'back', 'hand', 'pet', 'armor'];
+      // = alle id's uit SHOP in src/data.ts
+      let winkel = ['marcel', 'vhals', 'polo', 'streep', 'hawai', 'goud', 'trui', 'rugby', 'cardigan', 'kersttrui', 'salopette', 'frak', 'leer', 'trench', 'kerstman', 'cape', 'harnas', 'jogging', 'kort', 'opgerold', 'net', 'hotpants', 'krijt', 'pof', 'sokken', 'pantoffels', 'sandalen', 'laarzen', 'sneakers', 'cowboy', 'zweetband', 'pet', 'bandana', 'muts', 'hoge', 'bolhoed', 'tovenaar', 'viking', 'kroon', 'nerdbril', 'rondebril', 'bril', 'ooglap', 'sjaal', 'das', 'strik', 'ketting', 'riem', 'bretels', 'baard', 'zwaard', 'snoek'];
+      let slots = ['shirt', 'trui', 'jas', 'back', 'armor', 'legs', 'feet', 'hat', 'face', 'nek', 'riem', 'beard', 'hand', 'pet'];
       return d.keys().hasAll(['owned', 'eq'])
         && d.keys().hasOnly(['owned', 'eq', 'meubels'])
-        && d.owned is list && d.owned.size() <= 50 && d.owned.hasOnly(winkel)
+        && d.owned is list && d.owned.size() <= 80 && d.owned.hasOnly(winkel)
         && d.eq is map && d.eq.keys().hasOnly(slots)
         // je kunt enkel dragen wat je gekocht hebt
         && d.eq.values().hasOnly(d.owned)
