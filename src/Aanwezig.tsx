@@ -57,18 +57,20 @@ export default function Aanwezig({ me, run, eqOf }: Props) {
 
             {/* wie eet mee */}
             <div className="flex min-w-0 flex-1 items-end">
-              {PEOPLE.map(p => {
-                const a = status(p.n, d), adje = isAdje(a)
-                return <div key={p.n} className="relative flex w-6 flex-col items-center"
-                  title={`${p.n}: ${adje ? 'strafadje 🍺' : a.s}${a.s === 'laat' && a.uur ? ' (' + a.uur + ')' : ''}${a.r ? ' – ' + a.r : ''}`}>
-                  <div className={a.s === 'weg' ? 'opacity-20 grayscale' : ''}><Avatar p={p} eq={eqOf(p.n)} size={30} /></div>
-                  {adje && <span className="absolute top-1 text-sm leading-none">🍺</span>}
-                  {a.s === 'laat' && <span className="font-pixel text-[9px] leading-none text-coin">{a.uur || '⏰'}</span>}
-                  {a.g > 0 && a.s !== 'weg' && <span className="absolute top-0 -right-1 font-pixel text-[9px] leading-none text-coin">+{a.g}</span>}
+              {/* wie weg is, staat er niet bij; wie een strafadje heeft, staat er als 🍺 */}
+              {PEOPLE.filter(p => status(p.n, d).s !== 'weg' || isAdje(status(p.n, d))).map(p => {
+                const a = status(p.n, d)
+                const tip = `${p.n}: ${isAdje(a) ? 'strafadje 🍺' : a.s}${a.s === 'laat' && a.uur ? ' (' + a.uur + ')' : ''}${a.r ? ' – ' + a.r : ''}`
+                if (isAdje(a)) return <div key={p.n} className="flex h-11 w-9 items-center justify-center text-2xl" title={tip} aria-label={tip}>🍺</div>
+                return <div key={p.n} className="relative flex w-9 flex-col items-center" title={tip}>
+                  <Avatar p={p} eq={eqOf(p.n)} size={44} label={tip} />
+                  {a.s === 'laat' && <span className="font-pixel text-[10px] leading-none text-coin">{a.uur || '⏰'}</span>}
+                  {a.g > 0 && <span className="absolute top-0 right-0 font-pixel text-[10px] leading-none text-coin">+{a.g}</span>}
                 </div>
               })}
-              <span className="ml-1 self-center font-pixel text-xs text-muted-foreground">{eters}</span>
+              {eters === 0 && <span className="self-center text-sm text-muted-foreground">Niemand thuis</span>}
             </div>
+            {eters > 0 && <span className="shrink-0 font-pixel text-sm font-bold">{eters} 🍽</span>}
 
             {/* mijn keuze */}
             {!voorbij && <div className="flex shrink-0" role="group" aria-label={`Ik op ${DAG[i]} ${day.getDate()}`}>
@@ -86,6 +88,6 @@ export default function Aanwezig({ me, run, eqOf }: Props) {
         </div>
       })}
     </Card>
-    <p className="mt-2 text-xs text-muted-foreground">Grijs = weg · ⏰ = later thuis · 🍺 = strafadje. Reden en gasten zet je bij Vanavond of Week.</p>
+    <p className="mt-2 text-xs text-muted-foreground">Wie weg is, staat er niet bij · ⏰ = later thuis · 🍺 = strafadje. Reden en gasten zet je bij Vanavond of Week.</p>
   </section>
 }
