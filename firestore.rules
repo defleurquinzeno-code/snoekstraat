@@ -10,11 +10,17 @@ rules_version = '2';
 //   t: string 1..100 (titel), at: int (ms, ± 10 min van nu)
 //   on: string ≤ 40 (optioneel, datumlabel), foto: string ≤ 40 (optioneel, id in foto/)
 // kast/{Naam} – kleerkast: owned: lijst van winkel-id's, eq: map slot -> winkel-id (moet in owned zitten)
+//   meubels: map meubel-id -> betaalde prijs (optioneel; meubels voor je eigen kamer, prijs uit PRIJS in src/Plan.tsx)
+// look/{Naam} – uiterlijk (gratis): hair, hc, skin, eyes, pc, sc – elk optioneel, id uit een vaste lijst
 // lijst/{id}  – boodschappen: t: string 1..80, by: naam, done: bool, at: int (ms)
-// huis/{id}   – grondplan (structuur nog in opbouw, enkel voor huisgenoten)
+// huis/plan   – grondplan: json: string 2..200000 (het plan als JSON-tekst), by: naam, at: int (ms)
 // foto/{id}   – dagboek: by, k: string ≤ 40, t: string 1..100, at: int, img: 'data:image/…' < 900 kB
 //               r: map naam -> emoji (≤ 8 tekens), n: int ≥ 0 (aantal reacties, enkel ± 1)
 // foto/{id}/reactie/{rid} – by, t: string ≤ 500, at: int, img: optioneel 'data:image/…' < 900 kB
+// aanwezig/{JJJJ-MM-DD}_{Naam} – wie eet mee: d (= datum uit id), by (= naam), s: 'thuis'|'laat'|'weg',
+//   uur: 'UU:MM' (optioneel), r: reden ≤ 80 (optioneel), g: gasten 0..10, at: int
+// menu/{JJJJ-MM-DD} – weekmenu: d, g: gerecht 0..80, url: 'https://…' ≤ 300 (optioneel),
+//   ing: lijst ≤ 40 ingrediënten, kok: naam (optioneel; enkel jezelf opgeven of weghalen), by, at
 //
 // Bij nieuwe quest-/taaksleutels (src/data.ts), winkelitems (SHOP) of slots: ook hier aanvullen.
 // ===============================================================
@@ -78,7 +84,10 @@ service cloud.firestore {
       return (
           id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}:[a-z0-9-]{1,40}')
           && ((zorgSleutel(delen[1]) && datumDichtbij(delen[0], 0))
-              || (questSleutel(delen[1]) && datumDichtbij(delen[0], 8)))
+              || (questSleutel(delen[1]) && datumDichtbij(delen[0], 8))
+              // koken: enkel vandaag en enkel als jij in het weekmenu als kok staat
+              || (delen[1] == 'koken' && datumDichtbij(delen[0], 0)
+                  && get(/databases/$(database)/documents/menu/$(delen[0])).data.get('kok', '') == naam()))
         ) || (
           // boodschap gekocht: enkel als dat item echt op de lijst staat en afgevinkt is
           id.matches('kocht-[A-Za-z0-9]{1,40}')
@@ -110,15 +119,53 @@ service cloud.firestore {
     function geldigeKast(d) {
       let winkel = ['pet', 'bril', 'muts', 'baard', 'streep', 'hoge', 'cape', 'zwaard', 'snoek', 'viking', 'goud', 'kroon', 'harnas'];
       let slots = ['hat', 'face', 'beard', 'shirt', 'back', 'hand', 'pet', 'armor'];
-      return d.keys().hasOnly(['owned', 'eq'])
+      return d.keys().hasAll(['owned', 'eq'])
+        && d.keys().hasOnly(['owned', 'eq', 'meubels'])
         && d.owned is list && d.owned.size() <= 50 && d.owned.hasOnly(winkel)
         && d.eq is map && d.eq.keys().hasOnly(slots)
         // je kunt enkel dragen wat je gekocht hebt
-        && d.eq.values().hasOnly(d.owned);
+        && d.eq.values().hasOnly(d.owned)
+        && geldigeMeubels(d.get('meubels', {}));
+    }
+    // meubels: hoogstens 60, prijzen enkel uit de prijslijst (PRIJS in src/Plan.tsx).
+    // Niet afdwingbaar met regels: de vorm van elke sleutel (regels kunnen een map niet overlopen),
+    // of de prijs bij dat soort meubel hoort, en of je saldo volstaat
+    // (dat laatste geldt ook voor de kleren: snokkers worden enkel in de app berekend).
+    function geldigeMeubels(m) {
+      return m is map && m.size() <= 60
+        && m.values().hasOnly([15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150]);
+    }
+    // gekochte meubels blijven gekocht: niets verdwijnt en geen prijs verandert
+    function meubelsBlijven() {
+      let voor = resource.data.get('meubels', {});
+      let na = request.resource.data.get('meubels', {});
+      return na.keys().hasAll(voor.keys()) && na.diff(voor).changedKeys().size() == 0;
     }
     match /kast/{wie} {
       allow read: if huisgenoot();
-      allow create, update: if huisgenoot() && wie == naam() && geldigeKast(request.resource.data);
+      allow create: if huisgenoot() && wie == naam() && geldigeKast(request.resource.data);
+      allow update: if huisgenoot() && wie == naam() && geldigeKast(request.resource.data) && meubelsBlijven();
+      allow delete: if false;
+    }
+
+    // ---------- look: gratis uiterlijk van je eigen mannetje ----------
+    // elke sleutel optioneel, waarde moet een id uit de lijsten in src/data.ts zijn (HAIR, HAIR_C, SKIN, EYES, CLOTH)
+    function keuze(d, k, ids) {
+      return !(k in d) || (d[k] is string && d[k] in ids);
+    }
+    function geldigeLook(d) {
+      let kleren = ['rood', 'oranje', 'geel', 'groen', 'turkoois', 'blauw', 'marine', 'paars', 'roze', 'wit', 'grijs', 'zwart', 'jeans', 'kaki'];
+      return d.keys().hasOnly(['hair', 'hc', 'skin', 'eyes', 'pc', 'sc'])
+        && keuze(d, 'hair', ['warrig', 'scheiding', 'krul', 'bed', 'kaal'])
+        && keuze(d, 'hc', ['zwart', 'donker', 'bruin', 'ros', 'blond', 'grijs', 'blauw', 'roze', 'groen'])
+        && keuze(d, 'skin', ['s1', 's2', 's3', 's4', 's5', 'snoek'])
+        && keuze(d, 'eyes', ['brown', 'blue', 'green'])
+        && keuze(d, 'pc', kleren)
+        && keuze(d, 'sc', kleren);
+    }
+    match /look/{wie} {
+      allow read: if huisgenoot();
+      allow create, update: if huisgenoot() && wie == naam() && geldigeLook(request.resource.data);
       allow delete: if false;
     }
 
@@ -145,9 +192,18 @@ service cloud.firestore {
     }
 
     // ---------- huis: grondplan ----------
-    // staat bewust niet in de openbare code, enkel in Firestore; structuur nog in opbouw
+    // staat bewust niet in de openbare code, enkel in Firestore (als JSON-tekst)
+    function geldigPlan(d) {
+      return d.keys().hasAll(['json', 'by', 'at'])
+        && d.keys().hasOnly(['json', 'by', 'at'])
+        && tekst(d.json, 2, 200000)
+        && d.by == naam()
+        && rondNu(d.at);
+    }
     match /huis/{id} {
-      allow read, write: if huisgenoot();
+      allow read: if huisgenoot();
+      allow create, update: if huisgenoot() && id == 'plan' && geldigPlan(request.resource.data);
+      allow delete: if false;
     }
 
     // ---------- foto: dagboek ----------
@@ -200,6 +256,63 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if huisgenoot() && vanMij();
       }
+    }
+
+    // ---------- aanwezig: wie eet mee ----------
+    // id = datum + '_' + naam: je kunt enkel je eigen aanwezigheid zetten, tot 60 dagen ver
+    function geldigAanwezig(d, id) {
+      let delen = id.split('_');
+      return delen.size() == 2
+        && delen[0].matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && datumDichtbij(delen[0], 60)
+        && delen[1] == naam()
+        && d.keys().hasAll(['d', 'by', 's', 'g', 'at'])
+        && d.keys().hasOnly(['d', 'by', 's', 'g', 'at', 'uur', 'r'])
+        && d.d == delen[0]
+        && d.by == naam()
+        && d.s in ['thuis', 'laat', 'weg']
+        && d.g is int && d.g >= 0 && d.g <= 10
+        && rondNu(d.at)
+        && (!('uur' in d) || (d.uur is string && d.uur.matches('[0-2][0-9]:[0-5][0-9]')))
+        && (!('r' in d) || tekst(d.r, 0, 80));
+    }
+    match /aanwezig/{id} {
+      allow read: if huisgenoot();
+      allow create, update: if huisgenoot() && geldigAanwezig(request.resource.data, id);
+      allow delete: if huisgenoot() && vanMij();
+    }
+
+    // ---------- menu: weekmenu, samen beheren ----------
+    // ingrediënten als één tekst (één per lijn), zodat de lengte te controleren is
+    function geldigMenu(d, datum) {
+      return datum.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && datumDichtbij(datum, 60)
+        && d.keys().hasAll(['d', 'g', 'ing', 'by', 'at'])
+        && d.keys().hasOnly(['d', 'g', 'ing', 'by', 'at', 'url', 'kok'])
+        && d.d == datum
+        && tekst(d.g, 0, 80)
+        && tekst(d.ing, 0, 3000)
+        && d.by == naam()
+        && rondNu(d.at)
+        && (!('url' in d) || (tekst(d.url, 9, 300) && d.url.matches('https://.*')))
+        && (!('kok' in d) || d.kok in ['Zeno', 'Louis', 'Gaetan', 'Tymen']);
+    }
+    // koken is vrijwillig: je kunt enkel jezelf opgeven (als er nog geen kok is) of jezelf weghalen
+    function kokBijMaken() {
+      let na = request.resource.data.get('kok', '');
+      return na == '' || na == naam();
+    }
+    function kokWissel() {
+      let voor = resource.data.get('kok', '');
+      let na = request.resource.data.get('kok', '');
+      return na == voor || (voor == '' && na == naam()) || (voor == naam() && na == '');
+    }
+    match /menu/{datum} {
+      allow read: if huisgenoot();
+      allow create: if huisgenoot() && geldigMenu(request.resource.data, datum) && kokBijMaken();
+      allow update: if huisgenoot() && geldigMenu(request.resource.data, datum) && kokWissel();
+      // wissen kan niet als iemand anders al kookt
+      allow delete: if huisgenoot() && resource.data.get('kok', '') in ['', naam()];
     }
   }
 }

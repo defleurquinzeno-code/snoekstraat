@@ -95,6 +95,34 @@ export const SHOP: Item[] = [
   { id: 'kroon', slot: 'hat', n: 'Kroon', p: 250, d: 'De koning van het huis.', sprite: 'kroon' },
   { id: 'harnas', slot: 'armor', n: 'Ridderharnas', p: 300, d: 'Sterker. Onverwoestbaar bij de poetsbeurt.', sprite: 'harnas' },
 ]
+/* Uiterlijk: gratis, los van de winkel. Bewaard in `look/{Naam}`; elke waarde is een id uit de lijsten
+   hieronder (ook in firestore.rules). Leeg = de standaard van die huisgenoot. Kleuren worden op de
+   LPC-sprite gelegd met behoud van de schaduw (zie Avatar.tsx). */
+export type Look = { hair?: string; hc?: string; skin?: string; eyes?: string; pc?: string; sc?: string }
+export type Opt = { id: string; n: string; c?: string; sprite?: string }
+export const HAIR: Opt[] = [
+  { id: 'warrig', n: 'Warrig', sprite: 'hair_Zeno' }, { id: 'scheiding', n: 'Scheiding', sprite: 'hair_Louis' },
+  { id: 'krul', n: 'Krullen', sprite: 'hair_Gaetan' }, { id: 'bed', n: 'Net uit bed', sprite: 'hair_Tymen' }, { id: 'kaal', n: 'Kaal' },
+]
+export const HAIR_C: Opt[] = [
+  { id: 'zwart', n: 'Zwart', c: '#2a2420' }, { id: 'donker', n: 'Donkerbruin', c: '#4b2e1c' }, { id: 'bruin', n: 'Bruin', c: '#7d4b27' },
+  { id: 'ros', n: 'Ros', c: '#b8572c' }, { id: 'blond', n: 'Blond', c: '#d8b061' }, { id: 'grijs', n: 'Grijs', c: '#a9a9a4' },
+  { id: 'blauw', n: 'Blauw', c: '#3d6fd6' }, { id: 'roze', n: 'Roze', c: '#e06aa8' }, { id: 'groen', n: 'Groen', c: '#4caf50' },
+]
+export const SKIN: Opt[] = [
+  { id: 's1', n: 'Licht', c: '#f5d3b8' }, { id: 's2', n: 'Lichtgetint', c: '#e4b28c' }, { id: 's3', n: 'Getint', c: '#c68d62' },
+  { id: 's4', n: 'Bruin', c: '#9a6340' }, { id: 's5', n: 'Donker', c: '#64402a' }, { id: 'snoek', n: 'Snoekgroen', c: '#86b85c' },
+]
+export const EYES: Opt[] = [{ id: 'brown', n: 'Bruin', c: '#6b3d1e' }, { id: 'blue', n: 'Blauw', c: '#3d7ad6' }, { id: 'green', n: 'Groen', c: '#3f9b4a' }]
+export const CLOTH: Opt[] = [
+  { id: 'rood', n: 'Rood', c: '#c8372d' }, { id: 'oranje', n: 'Oranje', c: '#e07a2b' }, { id: 'geel', n: 'Geel', c: '#e8c33a' },
+  { id: 'groen', n: 'Groen', c: '#3f8f45' }, { id: 'turkoois', n: 'Turkoois', c: '#2fb3a0' }, { id: 'blauw', n: 'Blauw', c: '#3460b8' },
+  { id: 'marine', n: 'Marine', c: '#22305a' }, { id: 'paars', n: 'Paars', c: '#7b4bb8' }, { id: 'roze', n: 'Roze', c: '#d8679e' },
+  { id: 'wit', n: 'Wit', c: '#e9e6dc' }, { id: 'grijs', n: 'Grijs', c: '#7d7f82' }, { id: 'zwart', n: 'Zwart', c: '#262628' },
+  { id: 'jeans', n: 'Jeans', c: '#4a6a95' }, { id: 'kaki', n: 'Kaki', c: '#9a8a5a' },
+]
+export const optC = (list: Opt[], id?: string) => list.find(o => o.id === id)?.c
+
 export const TITLES = ['Kotstudent', 'Afwasser', 'Vuilniskoning', 'Poetsridder', 'Plantenfluisteraar', 'Snoekmeester', 'Legende van de Snoekstraat']
 export const XPL = 60
 

@@ -22,3 +22,13 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: snoekstraat-a15ff
           channelId: live
+      # Firestore-regels uit firestore.rules publiceren (geen plakwerk in de console meer).
+      # Na de site: zijn de regels fout of mag het serviceaccount het niet, dan staat de site toch online
+      # en kleurt deze stap rood in Actions. Het serviceaccount heeft de rol "Firebase Rules Admin" nodig.
+      - name: Firestore-regels publiceren
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx -y firebase-tools@15.37.0 deploy --only firestore:rules --project snoekstraat-a15ff --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"

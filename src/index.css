@@ -53,7 +53,9 @@
   --font-sans: Rubik, system-ui, sans-serif;
 }
 
-html { -webkit-tap-highlight-color: transparent; }
+/* vaste afmetingen: geen pinch- of dubbeltikzoom, geen tekstvergroting bij draaien */
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: pan-x pan-y; overscroll-behavior: none; }
+* { touch-action: manipulation; }
 body {
   margin: 0;
   background: var(--background);
@@ -95,4 +97,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--coin); outl
 .drop { position: absolute; left: 50%; top: 0; width: 8px; height: 8px; background: #5ec8ff; opacity: 0; }
 .watering .drop { animation: drip .9s steps(5) 2; }
 .toast { animation: pop 1.8s steps(9) forwards; }
+@keyframes knipper { 50% { opacity: 0.25 } }
+.knipper { animation: knipper 1s steps(2) infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

@@ -8,17 +8,21 @@ import { Card, CardContent } from '@/components/ui/8bit/card'
 import { Input } from '@/components/ui/8bit/input'
 import XpBar from '@/components/ui/8bit/xp-bar'
 import { Progress } from '@/components/ui/8bit/progress'
-import Avatar from './Avatar'
+import Avatar, { LookContext } from './Avatar'
+import Uiterlijk from './Uiterlijk'
 import { Zee } from './Zee'
 import type { Eq } from './Avatar'
 import credits from './credits.json'
+import Eten from './Eten'
+import PlanView, { parsePlan, prijs, koopbaar } from './Plan'
+import type { Pick, Meubel } from './Plan'
 import {
   PEOPLE, byName, nameForEmail, quests, qkey, iso, fmt, addD, START, MON, weekIdx, WASTE,
-  SHOP, TITLES, XPL, PLANTS, PAL, ROT, CHORES, careState, hpColor, type Care,
+  SHOP, TITLES, XPL, PLANTS, PAL, ROT, CHORES, careState, hpColor, type Care, type Look,
 } from './data'
 
 type Done = { by: string; pts: number; t: string; at: number; on?: string; foto?: string }
-type Kast = { owned?: string[]; eq?: Eq }
+type Kast = { owned?: string[]; eq?: Eq; meubels?: Record<string, number> }
 type Row = { id: string; t: string; by?: string; done?: boolean; at?: number }
 type Foto = { id: string; by: string; k: string; t: string; at: number; img: string; r?: Record<string, string>; n?: number }
 type Reactie = { id: string; by: string; t: string; at: number; img?: string }
@@ -115,6 +119,12 @@ export default function App() {
   const [fotos, setFotos] = useState<Foto[]>([])
   const [openFoto, setOpenFoto] = useState<string | null>(null)
   const camRef = useRef<HTMLInputElement>(null)
+  const planRef = useRef<HTMLInputElement>(null)
+  // grondplan: staat in Firestore (huis/plan), nooit in de openbare code. undefined = laden, null = nog niet ingeladen
+  const [planJson, setPlanJson] = useState<string | null | undefined>(undefined)
+  const [planErr, setPlanErr] = useState('')
+  const [vd, setVd] = useState(0)
+  const [pick, setPick] = useState<Pick | null>(null)
   const pending = useRef<{ c: Care; title: string; onDo?: () => void } | null>(null)
 
   useEffect(() => DEMO ? setUser({ email: 'demo' } as User) : onAuthStateChanged(auth, setUser), [])
@@ -131,7 +141,16 @@ export default function App() {
     const u1 = onSnapshot(collection(db, 'klaar'), s => { const o: Record<string, Done> = {}; s.forEach(d => { o[d.id] = d.data() as Done }); setDone(o) }, fail)
     const u2 = onSnapshot(collection(db, 'kast'), s => { const o: Record<string, Kast> = {}; s.forEach(d => { o[d.id] = d.data() as Kast }); setKast(o) }, fail)
     const u3 = onSnapshot(query(collection(db, 'lijst'), orderBy('at')), s => setList(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Row, 'id'>) }))), fail)
-    return () => { u1(); u2(); u3() }
+    const u4 = onSnapshot(doc(db, 'huis', 'plan'), s => { setPlanErr(''); setPlanJson(s.exists() ? String(s.data().json ?? '') : null) },
+      () => { setPlanJson(null); setPlanErr('Grondplan laden mislukt. Staan de Firestore-regels voor `huis` al in de console?') })
+    return () => { u1(); u2(); u3(); u4() }
+  }, [me])
+  const plan = useMemo(() => planJson ? parsePlan(planJson) : null, [planJson])
+  // uiterlijk (look/{Naam}): stil falen zolang de regels voor `look` nog niet in de console staan
+  const [looks, setLooks] = useState<Record<string, Look>>({})
+  useEffect(() => {
+    if (!me || DEMO) return
+    return onSnapshot(collection(db, 'look'), s => { const o: Record<string, Look> = {}; s.forEach(d => { o[d.id] = d.data() as Look }); setLooks(o) }, () => setLooks({}))
   }, [me])
 
   // dagboek enkel laden als het open staat (foto's zijn zwaar)
@@ -143,15 +162,18 @@ export default function App() {
   }, [me, tab])
 
   const stats = useMemo(() => {
-    const out: Record<string, { earned: number; bal: number; lv: number; prog: number; title: string; owned: string[]; eq: Eq }> = {}
+    const out: Record<string, { earned: number; bal: number; lv: number; prog: number; title: string; owned: string[]; eq: Eq; meubels: Record<string, number> }> = {}
     for (const p of PEOPLE) {
       let earned = 0
       for (const v of Object.values(done)) if (v.by === p.n) earned += Number(v.pts) || 0
       const k = kast[p.n] || {}
       const owned = Array.isArray(k.owned) ? k.owned : []
+      // meubels: id → betaalde prijs (zo klopt het saldo ook zonder het plan)
+      const meubels = k.meubels && typeof k.meubels === 'object' ? k.meubels : {}
       const spent = owned.reduce((a, id) => a + (SHOP.find(s => s.id === id)?.p ?? 0), 0)
+        + Object.values(meubels).reduce((a, v) => a + (Number(v) || 0), 0)
       const lv = Math.floor(earned / XPL) + 1
-      out[p.n] = { earned, bal: earned - spent, lv, prog: Math.round((earned % XPL) / XPL * 100), title: TITLES[Math.min(lv - 1, TITLES.length - 1)], owned, eq: k.eq && typeof k.eq === 'object' ? k.eq : {} }
+      out[p.n] = { earned, bal: earned - spent, lv, prog: Math.round((earned % XPL) / XPL * 100), title: TITLES[Math.min(lv - 1, TITLES.length - 1)], owned, eq: k.eq && typeof k.eq === 'object' ? k.eq : {}, meubels }
     }
     return out
   }, [done, kast])
@@ -288,7 +310,58 @@ export default function App() {
     .filter(x => x.i.dn || x.i.st.open)
     .sort((a, b) => Number(!!a.i.dn) - Number(!!b.i.dn) || a.i.st.hp - b.i.st.hp)
 
-  return (
+  /* ---------- grondplan ---------- */
+  const verdiep = plan?.verdiepen[Math.min(vd, plan.verdiepen.length - 1)]
+  const ownedM = Object.fromEntries(PEOPLE.map(p => [p.n, new Set(Object.keys(stats[p.n].meubels))]))
+  const plantHp = Object.fromEntries(PLANTS.map(pl => [pl.id, careInfo(pl).st.hp]))
+  // kamers waar een poetstaak nu open staat en vandaag nog niet gedaan is
+  const alert = new Set((verdiep?.kamers ?? []).filter(k => k.taken?.some(t => {
+    const c = CHORES.find(x => x.k === t); if (!c) return false
+    const i = careInfo(c); return !i.dn && i.st.open
+  })).map(k => k.id))
+  const mijnKamer = plan?.verdiepen.flatMap((v, i) => v.kamers.map(k => ({ i, k }))).find(x => x.k.van === me)
+  const geplaatst = new Set(plan?.verdiepen.flatMap(v => v.kamers.flatMap(k => k.m.map(m => m.plant))) ?? [])
+  const koopMeubel = (m: Meubel) => guard(async () => {
+    const p = prijs(m)
+    if (my.meubels[m.id] !== undefined || my.bal < p) return
+    // volledig document schrijven: de regels verwachten owned + eq + meubels
+    await setDoc(doc(db, 'kast', me), { owned: my.owned, eq: my.eq, meubels: { ...my.meubels, [m.id]: p } })
+    say(`${m.n ?? m.t} gekocht!`)
+  })
+  const laadPlan = (f: File) => guard(async () => {
+    const txt = await f.text()
+    if (!parsePlan(txt)) { setErr('Dat bestand is geen geldig grondplan (plan.json).'); return }
+    await setDoc(doc(db, 'huis', 'plan'), { json: txt, by: me, at: Date.now() })
+    say('Grondplan ingeladen')
+  })
+  const pickInfo = () => {
+    if (!pick) return null
+    const { kamer: k, m } = pick, pl = m?.plant ? PLANTS.find(p => p.id === m.plant) : undefined
+    const taken = !m ? CHORES.filter(c => k.taken?.includes(c.k)) : []
+    const koop = m && k.van && !m.vast && !m.id.startsWith('krot-')
+    const heeft = koop && ownedM[k.van!]?.has(m.id)
+    return <Card className="mt-3">
+      <CardContent className="p-3">
+        <div className="mb-2 flex items-start gap-2">
+          <div className="flex-1">
+            <b className="font-pixel text-lg">{m?.n ?? k.n}</b>
+            <small className="block text-muted-foreground">{m ? k.n : k.van ? `Kamer van ${k.van}` : 'Voor iedereen'}</small>
+          </div>
+          <button aria-label="Sluiten" className="px-2 font-pixel" onClick={() => setPick(null)}>✕</button>
+        </div>
+        {pl && careRow(pl, plantTitle(pl))}
+        {m?.id.startsWith('krot-') && <p className="text-sm text-muted-foreground">Krot. Verdwijnt als {k.van === me ? 'je' : k.van} echte meubels koopt.</p>}
+        {koop && (k.van === me
+          ? heeft ? <p className="text-sm text-ok">Van jou.</p>
+            : <Button disabled={my.bal < prijs(m)} onClick={() => koopMeubel(m)}>Koop · {prijs(m)}</Button>
+          : <p className="text-sm text-muted-foreground">Van {k.van}.</p>)}
+        {taken.map(c => careRow(c))}
+        {!m && !taken.length && !k.van && <p className="text-sm text-muted-foreground">Hier moet nu niets gebeuren.</p>}
+      </CardContent>
+    </Card>
+  }
+
+  return (<LookContext.Provider value={looks}>
     <div className="mx-auto max-w-3xl px-3 pt-3 pb-28 sm:px-5">
       <Zee />
       {/* HUD */}
@@ -340,6 +413,42 @@ export default function App() {
 
       {/* HUIS: planten + kuislijst met healthbars */}
       {tab === 'huis' && <section>
+        <h2 className="font-pixel text-2xl font-bold">Grondplan</h2>
+        {plan === null || !verdiep ? <div className="mt-2 mb-6 border-4 border-dashed border-muted p-4 text-sm text-muted-foreground">
+          {planJson === undefined ? 'Laden…' : <>
+            <p className="mb-3">{planErr || (planJson ? 'Het opgeslagen grondplan is beschadigd.' : 'Nog geen grondplan. Het staat niet in de code maar in de afgeschermde databank: laad plan.json één keer in.')}</p>
+            <Button variant="outline" onClick={() => planRef.current?.click()}>Plan inladen</Button>
+          </>}
+        </div> : <>
+          <p className="mb-3 text-sm text-muted-foreground">Tik op een kamer of meubel. ! = er moet gepoetst worden. Je eigen kamer begint als krot: koop je meubels met snokkers.</p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {plan!.verdiepen.map((v, i) => <Button key={v.id} size="sm" variant={i === vd ? 'default' : 'outline'} onClick={() => { setVd(i); setPick(null) }}>{v.n}</Button>)}
+          </div>
+          <Card><CardContent className="p-2">
+            <div className="mx-auto" style={{ maxWidth: `min(100%, calc(72svh * ${(verdiep.w + 2) / (verdiep.h + 2)}))` }}>
+              <PlanView v={verdiep} owned={ownedM} me={me} eqOf={n => stats[n]?.eq ?? {}} plantHp={plantHp} alert={alert}
+                sel={pick?.m?.id ?? pick?.kamer.id} onPick={p => setPick(p)} />
+            </div>
+          </CardContent></Card>
+          {pickInfo()}
+
+          {mijnKamer && <>
+            <h3 className="mt-6 mb-2 font-pixel text-xl font-bold">Mijn kamer</h3>
+            <p className="mb-3 text-sm text-muted-foreground">Je hebt {my.bal} snokkers. Gekocht = meteen in je kamer.
+              {mijnKamer.i !== vd && <> <button className="text-coin underline" onClick={() => { setVd(mijnKamer.i); setPick(null) }}>Toon mijn kamer</button></>}</p>
+            {koopbaar(mijnKamer.k).map(m => {
+              const heb = my.meubels[m.id] !== undefined, p = prijs(m)
+              return <div key={m.id} className={`mb-2 flex items-center gap-3 border-4 bg-card p-2 ${heb ? 'border-dashed border-muted opacity-60' : 'border-foreground'}`}>
+                <b className="flex-1">{m.n ?? m.t}</b>
+                {heb ? <span className="text-sm text-ok">✓ Van jou</span>
+                  : <Button size="sm" disabled={my.bal < p} onClick={() => koopMeubel(m)}>Koop · {p}</Button>}
+              </div>
+            })}
+          </>}
+          {PLANTS.some(pl => !geplaatst.has(pl.id)) && <p className="mt-3 text-xs text-muted-foreground">Nog zonder plek in het plan: {PLANTS.filter(pl => !geplaatst.has(pl.id)).map(pl => pl.n).join(', ')}.</p>}
+          <button className="mt-2 mb-6 text-xs text-muted-foreground underline" onClick={() => planRef.current?.click()}>Plan vervangen (plan.json)</button>
+        </>}
+
         <h2 className="font-pixel text-2xl font-bold">Plantenhoek</h2>
         <p className="mb-4 text-sm text-muted-foreground">De healthbar zakt elke dag. Water geven vult hem weer, maar pas als de plant het nodig heeft.</p>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -416,7 +525,8 @@ export default function App() {
 
       {/* LIJST */}
       {tab === 'lijst' && <section>
-        <h2 className="mb-3 font-pixel text-2xl font-bold">Boodschappen</h2>
+        <Eten me={me} run={guard} award={award} done={done} lijst={list} eqOf={n => stats[n]?.eq ?? {}} />
+        <h2 className="mt-8 mb-3 font-pixel text-2xl font-bold">Boodschappen</h2>
         <form className="mb-4 flex gap-3" onSubmit={e => { e.preventDefault(); const t = newItem.trim(); if (!t) return; guard(async () => { await addDoc(collection(db, 'lijst'), { t: t.slice(0, 80), by: me, done: false, at: Date.now() }); setNewItem('') }) }}>
           <Input value={newItem} onChange={e => setNewItem(e.target.value)} placeholder="Wat is er op?" maxLength={80} className="text-base" />
           <Button type="submit">+</Button>
@@ -458,6 +568,9 @@ export default function App() {
           </Card> })}
         </div>
 
+        <Uiterlijk p={byName[me]} eq={my.eq} look={looks[me] ?? {}}
+          save={lk => guard(async () => { await setDoc(doc(db, 'look', me), lk); setLooks(o => ({ ...o, [me]: lk })) })} />
+
         <h2 className="mt-8 font-pixel text-2xl font-bold">Winkel</h2>
         <p className="mb-4 text-sm text-muted-foreground">Je hebt {my.bal} snokkers. Gekocht = meteen aan; tik nog eens om uit of aan te doen.</p>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -473,7 +586,7 @@ export default function App() {
                     const owned = [...my.owned], eq = { ...my.eq }
                     if (!own) { if (my.bal < it.p) return; owned.push(it.id); eq[it.slot] = it.id; say(`${it.n} gekocht!`) }
                     else if (on) delete eq[it.slot]; else eq[it.slot] = it.id
-                    await setDoc(doc(db, 'kast', me), { owned, eq })
+                    await setDoc(doc(db, 'kast', me), { owned, eq, meubels: my.meubels })
                   })}>{own ? (on ? 'Uitdoen' : 'Aandoen') : `Koop · ${it.p}`}</Button>
               </CardContent>
             </Card>
@@ -495,15 +608,17 @@ export default function App() {
       {/* tabbalk */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t-4 border-foreground bg-background px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
-          {([['quests', 'Quests'], ['huis', 'Huis'], ['dagboek', 'Dagboek'], ['lijst', 'Lijst'], ['snokkers', 'Snokkers']] as [Tab, string][]).map(([t, l]) =>
+          {([['quests', 'Quests'], ['huis', 'Huis'], ['dagboek', 'Dagboek'], ['lijst', 'Eten'], ['snokkers', 'Snokkers']] as [Tab, string][]).map(([t, l]) =>
             <button key={t} onClick={() => { setTab(t); window.scrollTo(0, 0) }} aria-current={tab === t}
               className={`min-h-12 border-4 font-pixel text-xs font-bold sm:text-base ${tab === t ? 'border-coin bg-card text-coin' : 'border-transparent'}`}>{l}</button>)}
         </div>
       </nav>
       {/* verborgen camera: opent de achtercamera op gsm, elders de bestandskiezer */}
+      <input ref={planRef} type="file" accept="application/json,.json" hidden
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) laadPlan(f) }} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) withPhoto(f); else pending.current = null }} />
       {toast && <div key={toast.k} className="toast pointer-events-none fixed top-4 left-1/2 z-30 border-4 border-foreground bg-coin px-4 py-2 font-pixel text-lg font-bold text-primary-foreground">{toast.t}</div>}
     </div>
-  )
+  </LookContext.Provider>)
 }

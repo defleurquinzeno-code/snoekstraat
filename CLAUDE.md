@@ -14,12 +14,14 @@ Taal van de app en van commits: Nederlands (Vlaams).
 - `src/data.ts` – huisgenoten, beurtrol (`ROT`), vaste weekquests (`quests()`: vuilnis), IVAGO-ophaalkalender, healthbar-onderhoud (`Care`, `CHORES`, `careState()`), winkel (`SHOP`), titels/levels (`XPL`), pixelplanten (`PLANTS`, ook `Care`).
 - `src/App.tsx` – alle schermen: login, Quests (+ "Nu te doen"), Huis (planten + kuislijst), Lijst, Snokkers (+ winkel, credits).
 - `src/Avatar.tsx` – laagvolgorde van de sprites, huissnoek.
-- `firestore.rules` – toegangsregels; wijzigingen moet Zeno zelf in de Firebase-console plakken (Firestore > Regels). De regels kennen de quest-/taaksleutels, winkel-id's en slots: **nieuwe sleutels in `quests()`/`CHORES`/`PLANTS` of nieuwe items in `SHOP` ook in de regels toevoegen**, anders weigert Firestore ze. Regels schrijven/wijzigen via de Firebase-skill `firestore-rules-creation` (de subagent `firestore-rules-author` werkt niet in Claude Code).
+- `firestore.rules` – toegangsregels; worden bij elke push naar `main` automatisch gepubliceerd (stap "Firestore-regels publiceren" in `deploy.yml`, via `firebase.json`). Niet meer in de console plakken; een fout in de regels kleurt die stap rood in Actions. De regels kennen de quest-/taaksleutels, winkel-id's en slots: **nieuwe sleutels in `quests()`/`CHORES`/`PLANTS` of nieuwe items in `SHOP` ook in de regels toevoegen**, anders weigert Firestore ze. Regels schrijven/wijzigen via de Firebase-skill `firestore-rules-creation` (de subagent `firestore-rules-author` werkt niet in Claude Code).
 
 ## Gegevensmodel (Firestore)
 - `klaar/{datum:sleutel}` – `{by, pts, t, at, on?}`; snokkers = som van `pts` per persoon.
 - `kast/{Naam}` – `{owned: string[], eq: {slot: itemId}}`; saldo = verdiend − som van prijzen van `owned`.
 - `lijst/{id}` – `{t, by, done, at}`.
+- `huis/plan` – `{json, by, at}`: het grondplan als JSON-tekst (vorm: types in `src/Plan.tsx`). **Staat bewust niet in de code** (openbare repo); bron + foto's in de genegeerde map `prive/` (`prive/plan.json`), inladen via Huis > "Plan vervangen".
+- `kast/{Naam}.meubels` – `{meubelId: betaalde prijs}`: meubels voor je eigen kamer (kamer met `van` in het plan; begint als krot). Telt mee in het saldo. Altijd het volledige kast-document schrijven (`owned`, `eq`, `meubels`).
 Sleutels van quests (`qkey`) niet zomaar wijzigen: dan verdwijnen al afgevinkte quests uit beeld.
 Healthbars: planten en poetstaken schrijven `klaar/{datum}:{k}` (`water-p1`, `taak-keuken`, …); de recentste bepaalt de health. Een `k` wijzigen zet de health terug op `hp0`.
 
