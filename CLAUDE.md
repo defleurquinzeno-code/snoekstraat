@@ -21,7 +21,7 @@ Taal van de app en van commits: Nederlands (Vlaams).
 - `klaar/{datum:sleutel}` – `{by, pts, t, at, on?}`; snokkers = som van `pts` per persoon.
 - `kast/{Naam}` – `{owned: string[], eq: {slot: itemId}}`; saldo = verdiend − som van prijzen van `owned`.
 - `lijst/{id}` – `{t, by, done, at}`.
-- `huis/plan` – `{json, by, at}`: het grondplan als JSON-tekst (vorm: types in `src/Plan.tsx`). **Staat bewust niet in de code** (openbare repo); bron + foto's in de genegeerde map `prive/` (`prive/plan.json`), inladen via Huis > "Plan vervangen".
+- `huis/plan` – `{json, by, at}`: het grondplan als JSON-tekst (vorm: types in `src/Plan.tsx`). **Staat bewust niet in de code** (openbare repo); bron + foto's in de genegeerde map `prive/` (`prive/plan.json`), in de app enkel te lezen: Zeno zet het zelf in Firestore (veld `json` = inhoud van plan.json; regels laten schrijven vanuit de app niet toe).
 - `kast/{Naam}.meubels` – `{meubelId: betaalde prijs}`: meubels voor je eigen kamer (kamer met `van` in het plan; begint als krot). Telt mee in het saldo. Altijd het volledige kast-document schrijven (`owned`, `eq`, `meubels`).
 Sleutels van quests (`qkey`) niet zomaar wijzigen: dan verdwijnen al afgevinkte quests uit beeld.
 Healthbars: planten en poetstaken schrijven `klaar/{datum}:{k}` (`water-p1`, `taak-keuken`, …); de recentste bepaalt de health. Een `k` wijzigen zet de health terug op `hp0`.

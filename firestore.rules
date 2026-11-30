@@ -13,7 +13,7 @@ rules_version = '2';
 //   meubels: map meubel-id -> betaalde prijs (optioneel; meubels voor je eigen kamer, prijs uit PRIJS in src/Plan.tsx)
 // look/{Naam} – uiterlijk (gratis): hair, hc, skin, eyes, pc, sc – elk optioneel, id uit een vaste lijst
 // lijst/{id}  – boodschappen: t: string 1..80, by: naam, done: bool, at: int (ms)
-// huis/plan   – grondplan: json: string 2..200000 (het plan als JSON-tekst), by: naam, at: int (ms)
+// huis/plan   – grondplan: json: string (het plan als JSON-tekst). Enkel lezen; wordt buiten de app gezet.
 // foto/{id}   – dagboek: by, k: string ≤ 40, t: string 1..100, at: int, img: 'data:image/…' < 900 kB
 //               r: map naam -> emoji (≤ 8 tekens), n: int ≥ 0 (aantal reacties, enkel ± 1)
 // foto/{id}/reactie/{rid} – by, t: string ≤ 500, at: int, img: optioneel 'data:image/…' < 900 kB
@@ -192,18 +192,11 @@ service cloud.firestore {
     }
 
     // ---------- huis: grondplan ----------
-    // staat bewust niet in de openbare code, enkel in Firestore (als JSON-tekst)
-    function geldigPlan(d) {
-      return d.keys().hasAll(['json', 'by', 'at'])
-        && d.keys().hasOnly(['json', 'by', 'at'])
-        && tekst(d.json, 2, 200000)
-        && d.by == naam()
-        && rondNu(d.at);
-    }
+    // staat bewust niet in de openbare code, enkel in Firestore (als JSON-tekst).
+    // De app leest enkel; Zeno zet het plan er zelf in (Firebase-console of beheerscript, die gaan niet langs deze regels).
     match /huis/{id} {
       allow read: if huisgenoot();
-      allow create, update: if huisgenoot() && id == 'plan' && geldigPlan(request.resource.data);
-      allow delete: if false;
+      allow write: if false;
     }
 
     // ---------- foto: dagboek ----------

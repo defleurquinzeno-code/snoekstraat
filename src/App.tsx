@@ -121,7 +121,6 @@ export default function App() {
   const [fotos, setFotos] = useState<Foto[]>([])
   const [openFoto, setOpenFoto] = useState<string | null>(null)
   const camRef = useRef<HTMLInputElement>(null)
-  const planRef = useRef<HTMLInputElement>(null)
   // grondplan: staat in Firestore (huis/plan), nooit in de openbare code. undefined = laden, null = nog niet ingeladen
   const [planJson, setPlanJson] = useState<string | null | undefined>(undefined)
   const [planErr, setPlanErr] = useState('')
@@ -332,12 +331,6 @@ export default function App() {
     await setDoc(doc(db, 'kast', me), { owned: my.owned, eq: my.eq, meubels: { ...my.meubels, [m.id]: p } })
     say(`${m.n ?? m.t} gekocht!`)
   })
-  const laadPlan = (f: File) => guard(async () => {
-    const txt = await f.text()
-    if (!parsePlan(txt)) { setErr('Dat bestand is geen geldig grondplan (plan.json).'); return }
-    await setDoc(doc(db, 'huis', 'plan'), { json: txt, by: me, at: Date.now() })
-    say('Grondplan ingeladen')
-  })
   const pickInfo = () => {
     if (!pick) return null
     const { kamer: k, m } = pick, pl = m?.plant ? PLANTS.find(p => p.id === m.plant) : undefined
@@ -419,10 +412,7 @@ export default function App() {
       {tab === 'huis' && <section>
         <h2 className="font-pixel text-2xl font-bold">Grondplan</h2>
         {plan === null || !verdiep ? <div className="mt-2 mb-6 border-4 border-dashed border-muted p-4 text-sm text-muted-foreground">
-          {planJson === undefined ? 'Laden…' : <>
-            <p className="mb-3">{planErr || (planJson ? 'Het opgeslagen grondplan is beschadigd.' : 'Nog geen grondplan. Het staat niet in de code maar in de afgeschermde databank: laad plan.json één keer in.')}</p>
-            <Button variant="outline" onClick={() => planRef.current?.click()}>Plan inladen</Button>
-          </>}
+          {planJson === undefined ? 'Laden…' : planErr || (planJson ? 'Het opgeslagen grondplan is beschadigd.' : 'Nog geen grondplan.')}
         </div> : <>
           <p className="mb-3 text-sm text-muted-foreground">Tik op een kamer of meubel. ! = er moet gepoetst worden. Je eigen kamer begint als krot: koop je meubels met snokkers.</p>
           <div className="mb-3 flex flex-wrap gap-2">
@@ -459,7 +449,7 @@ export default function App() {
             })}
           </>}
           {PLANTS.some(pl => !geplaatst.has(pl.id)) && <p className="mt-3 text-xs text-muted-foreground">Nog zonder plek in het plan: {PLANTS.filter(pl => !geplaatst.has(pl.id)).map(pl => pl.n).join(', ')}.</p>}
-          <button className="mt-2 mb-6 text-xs text-muted-foreground underline" onClick={() => planRef.current?.click()}>Plan vervangen (plan.json)</button>
+          <div className="mb-6" />
         </>}
 
         <h2 className="font-pixel text-2xl font-bold">Plantenhoek</h2>
@@ -584,7 +574,7 @@ export default function App() {
         <Uiterlijk p={byName[me]} eq={my.eq} look={looks[me] ?? {}}
           save={lk => guard(async () => { await setDoc(doc(db, 'look', me), lk); setLooks(o => ({ ...o, [me]: lk })) })} />
 
-        <Prestaties me={me} done={done} stats={stats} />
+        <Prestaties me={me} done={done} stats={stats} lijst={list} />
 
         <h2 className="mt-8 font-pixel text-2xl font-bold">Winkel</h2>
         <p className="mb-4 text-sm text-muted-foreground">Je hebt {my.bal} snokkers. Gekocht = meteen aan; tik nog eens om uit of aan te doen.</p>
@@ -629,8 +619,6 @@ export default function App() {
         </div>
       </nav>
       {/* verborgen camera: opent de achtercamera op gsm, elders de bestandskiezer */}
-      <input ref={planRef} type="file" accept="application/json,.json" hidden
-        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) laadPlan(f) }} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) withPhoto(f); else pending.current = null }} />
       {toast && <div key={toast.k} className="toast pointer-events-none fixed top-4 left-1/2 z-30 border-4 border-foreground bg-coin px-4 py-2 font-pixel text-lg font-bold text-primary-foreground">{toast.t}</div>}
