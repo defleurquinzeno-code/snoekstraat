@@ -11,7 +11,7 @@ import { PEOPLE, byName, iso, addD, fmt } from './data'
 
 // aanwezig/{datum}_{Naam}: zonder document = standaard (thuis; Tymen standaard weg, want vaak in Brussel)
 export type Status = 'thuis' | 'laat' | 'weg'
-export type Aanwezig = { d: string; by: string; s: Status; uur?: string; r?: string; g: number; at: number }
+export type Aanwezig = { d: string; by: string; s: Status; uur?: string; r?: string; g: number; at: number; vast?: Status }
 // menu/{datum}: gerecht, receptlink (bv. Foodbag), ingrediënten, vrijwillige kok
 // ing = ingrediënten als één tekst, één per lijn (max 3000 tekens, zo controleerbaar in de regels)
 export type Menu = { d: string; g: string; url?: string; ing: string; kok?: string; by: string; at: number }
@@ -25,13 +25,32 @@ export function standaard(n: string, d: string): Aanwezig {
   return { d, by: n, s: byName[n]?.away ? 'weg' : 'thuis', g: 0, at: 0 }
 }
 
+// Op zondagavond (LOCK_UUR) ligt de week erna vast. Wie daarna van thuis/laat naar weg gaat,
+// krijgt een strafadje (een pintje atten). `vast` = de status op het moment van vastleggen;
+// die wordt bij de eerste wijziging na het vastleggen mee bewaard en blijft daarna staan (regels).
+export const LOCK_UUR = 20
+export function lockMoment(d: string) {
+  const [y, m, dd] = d.split('-').map(Number), x = new Date(y, m - 1, dd)
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7) - 1) // zondag vóór die week
+  x.setHours(LOCK_UUR, 0, 0, 0)
+  return x
+}
+export const ligtVast = (d: string) => Date.now() >= +lockMoment(d)
+export const vastStatus = (a: Aanwezig): Status => a.vast ?? a.s
+export const isAdje = (a: Aanwezig) => ligtVast(a.d) && vastStatus(a) !== 'weg' && a.s === 'weg'
+
 // eigen aanwezigheid bewaren (ook gebruikt door het Bord)
 export async function zetAanwezig(me: string, cur: Aanwezig, patch: Partial<Aanwezig>) {
   const d = cur.d, next: Aanwezig = { ...cur, ...patch, d, by: me, at: Date.now() }
+  const lock = ligtVast(d)
+  if (lock && next.s === 'weg' && cur.s !== 'weg' && vastStatus(cur) !== 'weg'
+    && !confirm('🔒 Deze week ligt al vast.\nAfmelden = strafadje: een pintje atten! 🍺\n\nToch afmelden?')) return
   // velden die niet bij de status horen weglaten
   const out: Record<string, unknown> = { d, by: me, s: next.s, g: Math.max(0, Math.min(10, next.g || 0)), at: next.at }
   if (next.s === 'laat' && next.uur) out.uur = next.uur
   if (next.s !== 'thuis' && next.r) out.r = next.r.slice(0, 80)
+  if (cur.vast) out.vast = cur.vast
+  else if (lock) out.vast = cur.s // eerste wijziging na het vastleggen: de oude status was de vastgelegde
   await setDoc(doc(db, 'aanwezig', d + '_' + me), out)
 }
 
@@ -123,7 +142,7 @@ export default function Eten({ me, run, award, done, lijst, eqOf, dagen = DAGEN 
             {PEOPLE.map(p => { const a = status(p.n, d); return <div key={p.n} title={a.r || S_LABEL[a.s]}
               className={`flex items-center gap-1 border-2 pr-1.5 text-xs ${a.s === 'weg' ? 'border-dashed border-muted opacity-50' : a.s === 'laat' ? 'border-coin' : 'border-foreground'}`}>
               <Avatar p={p} eq={eqOf(p.n)} size={24} />
-              <span>{p.n}{a.s !== 'thuis' && ' ' + S_ICON[a.s]}{a.s === 'laat' && a.uur ? ' ' + a.uur : ''}{a.g > 0 && a.s !== 'weg' ? ` +${a.g}` : ''}</span>
+              <span>{p.n}{a.s !== 'thuis' && ' ' + S_ICON[a.s]}{isAdje(a) && ' 🍺'}{a.s === 'laat' && a.uur ? ' ' + a.uur : ''}{a.g > 0 && a.s !== 'weg' ? ` +${a.g}` : ''}</span>
             </div> })}
           </div>
           {PEOPLE.some(p => status(p.n, d).s === 'laat') && <small className="-mt-1 text-xs text-coin">Bord opzijzetten voor: {PEOPLE.filter(p => status(p.n, d).s === 'laat').map(p => p.n + (status(p.n, d).uur ? ` (${status(p.n, d).uur})` : '')).join(', ')}</small>}
@@ -143,6 +162,7 @@ export default function Eten({ me, run, award, done, lijst, eqOf, dagen = DAGEN 
                 <Button size="sm" variant="outline" aria-label="Gast meer" disabled={mine.g >= 10} onClick={() => run(() => zet(d, { g: mine.g + 1 }))}>+</Button>
               </span>}
             </div>
+            {ligtVast(d) && <small className="mt-1 block text-xs text-muted-foreground">🔒 Ligt vast sinds zondag {LOCK_UUR}u{isAdje(mine) ? <b className="text-coin"> · strafadje: pintje atten 🍺</b> : vastStatus(mine) !== 'weg' ? ' · afmelden = strafadje 🍺' : ''}</small>}
             {mine.s === 'laat' && <label className="mt-2 flex items-center gap-2 text-sm">Thuis rond
               <Input type="time" defaultValue={mine.uur ?? ''} key={d + 'uur' + (mine.uur ?? '')} className="w-32 text-base"
                 onBlur={e => { const v = e.target.value; if (v !== (mine.uur ?? '')) run(() => zet(d, { uur: v })) }} />

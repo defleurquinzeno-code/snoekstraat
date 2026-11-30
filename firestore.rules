@@ -18,7 +18,9 @@ rules_version = '2';
 //               r: map naam -> emoji (≤ 8 tekens), n: int ≥ 0 (aantal reacties, enkel ± 1)
 // foto/{id}/reactie/{rid} – by, t: string ≤ 500, at: int, img: optioneel 'data:image/…' < 900 kB
 // aanwezig/{JJJJ-MM-DD}_{Naam} – wie eet mee: d (= datum uit id), by (= naam), s: 'thuis'|'laat'|'weg',
-//   uur: 'UU:MM' (optioneel), r: reden ≤ 80 (optioneel), g: gasten 0..10, at: int
+//   uur: 'UU:MM' (optioneel), r: reden ≤ 80 (optioneel), g: gasten 0..10, at: int,
+//   vast: status toen de week vastlag (zondagavond; optioneel, eens gezet onveranderlijk).
+//   vast thuis/laat + s weg = strafadje.
 // menu/{JJJJ-MM-DD} – weekmenu: d, g: gerecht 0..80, url: 'https://…' ≤ 300 (optioneel),
 //   ing: lijst ≤ 40 ingrediënten, kok: naam (optioneel; enkel jezelf opgeven of weghalen), by, at
 //
@@ -261,19 +263,25 @@ service cloud.firestore {
         && datumDichtbij(delen[0], 60)
         && delen[1] == naam()
         && d.keys().hasAll(['d', 'by', 's', 'g', 'at'])
-        && d.keys().hasOnly(['d', 'by', 's', 'g', 'at', 'uur', 'r'])
+        && d.keys().hasOnly(['d', 'by', 's', 'g', 'at', 'uur', 'r', 'vast'])
         && d.d == delen[0]
         && d.by == naam()
         && d.s in ['thuis', 'laat', 'weg']
         && d.g is int && d.g >= 0 && d.g <= 10
         && rondNu(d.at)
         && (!('uur' in d) || (d.uur is string && d.uur.matches('[0-2][0-9]:[0-5][0-9]')))
-        && (!('r' in d) || tekst(d.r, 0, 80));
+        && (!('r' in d) || tekst(d.r, 0, 80))
+        && (!('vast' in d) || d.vast in ['thuis', 'laat', 'weg']);
+    }
+    // de vastgelegde status (strafadje) kun je niet meer wijzigen of weghalen
+    function vastBlijft() {
+      return !('vast' in resource.data) || request.resource.data.get('vast', '') == resource.data.vast;
     }
     match /aanwezig/{id} {
       allow read: if huisgenoot();
-      allow create, update: if huisgenoot() && geldigAanwezig(request.resource.data, id);
-      allow delete: if huisgenoot() && vanMij();
+      allow create: if huisgenoot() && geldigAanwezig(request.resource.data, id);
+      allow update: if huisgenoot() && geldigAanwezig(request.resource.data, id) && vastBlijft();
+      allow delete: if huisgenoot() && vanMij() && !('vast' in resource.data);
     }
 
     // ---------- menu: weekmenu, samen beheren ----------

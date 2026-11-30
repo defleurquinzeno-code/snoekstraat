@@ -14,7 +14,7 @@ import type { Eq } from './Avatar'
 import credits from './credits.json'
 import { BOUW } from './update'
 import Eten from './Eten'
-import Bord from './Bord'
+import Aanwezig from './Aanwezig'
 import Prestaties from './Prestaties'
 import Winkel from './Winkel'
 import Meldingen from './Meldingen'
@@ -558,10 +558,10 @@ export default function App() {
 
       {/* ETEN */}
       {tab === 'eten' && <section>
-        <Sub v={sub.eten} set={v => go('eten', v)} opts={[['vanavond', 'Vanavond'], ['week', 'Week'], ['bord', 'Bord'], ['lijst', `Lijst${opLijst ? ' · ' + opLijst : ''}`]]} />
+        <Sub v={sub.eten} set={v => go('eten', v)} opts={[['vanavond', 'Vanavond'], ['week', 'Week'], ['aanwezig', 'Aanwezig'], ['lijst', `Lijst${opLijst ? ' · ' + opLijst : ''}`]]} />
         {sub.eten === 'vanavond' && <Eten me={me} run={guard} award={award} done={done} lijst={list} eqOf={n => stats[n]?.eq ?? {}} dagen={1} />}
         {sub.eten === 'week' && <Eten me={me} run={guard} award={award} done={done} lijst={list} eqOf={n => stats[n]?.eq ?? {}} />}
-        {sub.eten === 'bord' && <Bord me={me} run={guard} eqOf={n => stats[n]?.eq ?? {}} />}
+        {sub.eten === 'aanwezig' && <Aanwezig me={me} run={guard} eqOf={n => stats[n]?.eq ?? {}} />}
         {sub.eten === 'lijst' && <>
           <form className="mb-4 flex gap-3" onSubmit={e => { e.preventDefault(); const t = newItem.trim(); if (!t) return; guard(async () => { await addDoc(collection(db, 'lijst'), { t: t.slice(0, 80), by: me, done: false, at: Date.now() }); setNewItem('') }) }}>
             <Input value={newItem} onChange={e => setNewItem(e.target.value)} placeholder="Wat is er op?" maxLength={80} className="text-base" />
