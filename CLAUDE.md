@@ -17,6 +17,11 @@ Taal van de app en van commits: Nederlands (Vlaams).
 - `src/Plan.tsx` – grondplan: types, prijzen per soort meubel, krot, 2D-tekeningen per meubel en het bovenaanzicht. `src/Iso.tsx` – hetzelfde plan als isometrisch poppenhuis (pastelpalet `C`, hoogtes per soort `H`; de 2D-tekening wordt de bovenkant van elk blok).
 - `firestore.rules` – toegangsregels; worden bij elke push naar `main` automatisch gepubliceerd (stap "Firestore-regels publiceren" in `deploy.yml`, via `firebase.json`). Niet meer in de console plakken; een fout in de regels kleurt die stap rood in Actions. De regels kennen de quest-/taaksleutels, winkel-id's en slots: **nieuwe sleutels in `quests()`/`CHORES`/`PLANTS` of nieuwe items in `SHOP` ook in de regels toevoegen**, anders weigert Firestore ze. Regels schrijven/wijzigen via de Firebase-skill `firestore-rules-creation` (de subagent `firestore-rules-author` werkt niet in Claude Code).
 
+## Pushmeldingen
+- Toestel aanmelden: `src/Meldingen.tsx` (knop in Snokkers; publieke VAPID-sleutel in `VAPID`), service worker `public/sw.js` (toont het data-bericht zelf; iOS: enkel als de app op het beginscherm staat).
+- Versturen: `.github/workflows/meldingen.yml` (dagelijks 16:00 UTC + met de hand) draait `scripts/meldingen.ts` met `firebase-admin` en hetzelfde serviceaccount (rollen: Cloud Datastore User, Firebase Cloud Messaging Admin). De logica (`berichten()`) gebruikt `src/data.ts`; lokaal proberen kan met `DRY=1` (vraagt wel inloggegevens).
+- Tokens in `push/{Naam}.tokens` (max 5); dode tokens ruimt het script zelf op.
+
 ## Gegevensmodel (Firestore)
 - `klaar/{datum:sleutel}` – `{by, pts, t, at, on?}`; snokkers = som van `pts` per persoon.
 - `kast/{Naam}` – `{owned: string[], eq: {slot: itemId}}`; saldo = verdiend − som van prijzen van `owned`.

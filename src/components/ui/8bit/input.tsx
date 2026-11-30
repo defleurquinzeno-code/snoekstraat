@@ -30,7 +30,7 @@ function Input({ ...props }: BitInputProps) {
   return (
     <div
       className={cn(
-        "relative border-y-6 border-foreground dark:border-ring !p-0 flex items-center",
+        "relative border-y-4 border-foreground dark:border-ring !p-0 flex items-center",
         className
       )}
     >
@@ -44,7 +44,7 @@ function Input({ ...props }: BitInputProps) {
       />
 
       <div
-        className="absolute inset-0 border-x-6 -mx-1.5 border-foreground dark:border-ring pointer-events-none"
+        className="absolute inset-0 border-x-4 -mx-1 border-foreground dark:border-ring pointer-events-none"
         aria-hidden="true"
       />
     </div>

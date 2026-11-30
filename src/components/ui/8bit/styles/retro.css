@@ -1,13 +1,12 @@
-@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
-
+/* Snoekstraat: Pixelify Sans i.p.v. Press Start 2P — beter leesbaar op de gsm (lettertype geladen in index.css) */
 .retro {
   font-family:
-    "Press Start 2P",
+    "Pixelify Sans",
     system-ui,
     -apple-system,
     sans-serif;
-  line-height: 1.5;
-  letter-spacing: 0.5px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .pixelated {

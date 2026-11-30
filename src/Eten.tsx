@@ -104,7 +104,7 @@ export default function Eten({ me, run, award, done, lijst, eqOf }: Props) {
           {/* wie eet mee */}
           <div className="flex flex-wrap gap-2">
             {PEOPLE.map(p => { const a = status(p.n, d); return <div key={p.n} title={a.r || S_LABEL[a.s]}
-              className={`flex items-center gap-1 border-4 px-1 text-xs ${a.s === 'weg' ? 'border-dashed border-muted opacity-50' : a.s === 'laat' ? 'border-coin' : 'border-foreground'}`}>
+              className={`flex items-center gap-1 border-2 pr-1.5 text-xs ${a.s === 'weg' ? 'border-dashed border-muted opacity-50' : a.s === 'laat' ? 'border-coin' : 'border-foreground'}`}>
               <Avatar p={p} eq={eqOf(p.n)} size={32} />
               <span>{p.n} {S_ICON[a.s]}{a.s === 'laat' && a.uur ? ' ' + a.uur : ''}{a.g > 0 && a.s !== 'weg' ? ` +${a.g}` : ''}</span>
             </div> })}
@@ -113,7 +113,7 @@ export default function Eten({ me, run, award, done, lijst, eqOf }: Props) {
           {PEOPLE.some(p => status(p.n, d).s === 'weg' && status(p.n, d).r) && <small className="-mt-1 text-xs text-muted-foreground">{PEOPLE.filter(p => status(p.n, d).s === 'weg' && status(p.n, d).r).map(p => `${p.n}: ${status(p.n, d).r}`).join(' · ')}</small>}
 
           {/* mijn aanwezigheid */}
-          <div className="border-t-4 border-muted pt-2">
+          <div className="border-t-2 border-muted pt-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold">Ik:</span>
               {(['thuis', 'laat', 'weg'] as Status[]).map(s =>

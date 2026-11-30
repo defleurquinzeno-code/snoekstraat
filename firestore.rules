@@ -307,5 +307,17 @@ service cloud.firestore {
       // wissen kan niet als iemand anders al kookt
       allow delete: if huisgenoot() && resource.data.get('kok', '') in ['', naam()];
     }
+
+    // ---------- push: pushmeldingen ----------
+    // push/{Naam}: tokens van je toestellen (max 5). Enkel jezelf lezen en schrijven;
+    // de dagelijkse GitHub-taak leest ze met het serviceaccount (dat staat boven deze regels).
+    match /push/{wie} {
+      allow read, delete: if huisgenoot() && wie == naam();
+      allow create, update: if huisgenoot() && wie == naam()
+        && request.resource.data.keys().hasAll(['tokens', 'at'])
+        && request.resource.data.keys().hasOnly(['tokens', 'at'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 5
+        && rondNu(request.resource.data.at);
+    }
   }
 }

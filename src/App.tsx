@@ -15,6 +15,7 @@ import type { Eq } from './Avatar'
 import credits from './credits.json'
 import Eten from './Eten'
 import Prestaties from './Prestaties'
+import Meldingen from './Meldingen'
 import PlanView, { parsePlan, prijs, koopbaar } from './Plan'
 import IsoView from './Iso'
 import type { Pick, Meubel } from './Plan'
@@ -364,7 +365,7 @@ export default function App() {
       {/* HUD */}
       <Card className="mb-4">
         <CardContent className="flex items-center gap-3 p-3">
-          <Avatar p={byName[me]} eq={my.eq} walk size={88} />
+          <Avatar p={byName[me]} eq={my.eq} walk size={64} />
           <div className="flex-1">
             <h1 className="flex items-center gap-2 font-pixel text-2xl leading-none font-bold sm:text-3xl"><img src="./icon-192.png" alt="" className="pix size-8 sm:size-9" />Snoekstraat</h1>
             <p className="mt-1 text-sm text-muted-foreground">{me} · Level {my.lv} · {my.title}</p>
@@ -597,6 +598,8 @@ export default function App() {
             </Card>
           })}
         </div>
+
+        <Meldingen me={me} run={guard} say={say} />
 
         <div className="mt-8 flex flex-wrap gap-4">
           <Button variant="outline" onClick={() => setShowCredits(v => !v)}>Credits</Button>

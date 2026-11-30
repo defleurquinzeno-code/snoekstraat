@@ -1,0 +1,27 @@
+name: Dagelijkse meldingen
+on:
+  schedule:
+    - cron: '0 16 * * *' # 16:00 UTC = 17:00 in de winter, 18:00 in de zomer (GitHub kan wat later starten)
+  workflow_dispatch: # met de hand starten in het tabblad Actions
+permissions:
+  contents: read
+jobs:
+  stuur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Het serviceaccount heeft hiervoor de rollen "Cloud Datastore User" en
+      # "Firebase Cloud Messaging Admin" nodig.
+      - name: Meldingen versturen
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TZ: Europe/Brussels
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node --experimental-strip-types scripts/meldingen.ts
+          rm -f "$RUNNER_TEMP/sa.json"

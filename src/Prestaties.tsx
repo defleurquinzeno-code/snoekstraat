@@ -9,6 +9,7 @@ import Avatar from './Avatar'
 import type { Eq } from './Avatar'
 import { PEOPLE, byName, iso, addD, START, PLANTS, SHOP, careState, weekIdx } from './data'
 import { standaard, type Aanwezig } from './Eten'
+import { leesVangst, type Vangst } from './Zee'
 
 type Done = { by: string; pts: number; at: number; t?: string; foto?: string }
 type Feiten = {
@@ -18,7 +19,7 @@ type Feiten = {
   // geheim
   necro: number; gietbeurt: number; wcEend: number; spook: number; friet: number; kookReeks: number
   spaghetti: number; feest: number; vampier: number; zoon: number; blut: number; pauw: number
-  hamster: number; aagje: number; snoekWeek: number
+  hamster: number; aagje: number; snoekWeek: number; visser: number; goudvis: number
 }
 // h = hint zolang een geheime achievement nog niet behaald is
 type Ach = { id: string; i: string; n: string; d: string; f: keyof Feiten; tiers: number[]; h?: string }
@@ -60,6 +61,8 @@ export const ACH: Ach[] = [
   { id: 'hamster', i: '🐹', n: 'Hamsteraar', d: '15 of meer items van jou tegelijk op de lijst', f: 'hamster', tiers: [1], h: 'Voor de winter.' },
   { id: 'aagje', i: '🕵️', n: 'Nieuwsgierig aagje', d: 'De prijzenkast van alle huisgenoten bekeken', f: 'aagje', tiers: [1], h: 'Kijken mag, toch?' },
   { id: 'snoekweek', i: '🐟', n: 'Snoek van de week', d: 'Een week lang de meeste snokkers van het huis', f: 'snoekWeek', tiers: [1, 3, 10], h: 'De grootste vis in de vijver.' },
+  { id: 'visser', i: '🎣', n: 'Visser', d: '50 vissen in het kanaal aangetikt', f: 'visser', tiers: [50], h: 'Er zwemt meer in het kanaal dan je denkt.' },
+  { id: 'goudvis', i: '✨', n: 'Gouden vis', d: 'De zeldzame gouden vis gevangen', f: 'goudvis', tiers: [1], h: 'Soms glinstert er iets in het water.' },
 ]
 const SLOTS = [...new Set(SHOP.map(s => s.slot))]
 const FRIET = /friet|frietkot|pizza|kebab|durum|dürüm|frituur/i
@@ -88,10 +91,10 @@ function samen(done: Record<string, Done>): Samen {
   return { perKey, weekWinst }
 }
 
-type Extra = { bal: number; eq: Eq; lijst: { t: string; by?: string; done?: boolean }[]; aagje: boolean }
+type Extra = { bal: number; eq: Eq; lijst: { t: string; by?: string; done?: boolean }[]; aagje: boolean; vangst?: Vangst }
 function feiten(n: string, done: Record<string, Done>, aw: Record<string, Aanwezig>, earned: number, items: number, meubels: number, sm: Samen, x: Extra): Feiten {
   const f: Feiten = { vuilnis: 0, water: 0, poets: 0, koelkast: 0, bonsai: 0, foto: 0, koken: 0, kocht: 0, quests: 0, earned, items, meubels, thuisReeks: 0, wegReeks: 0, laat: 0, gasten: 0, vroeg: 0, nacht: 0,
-    necro: 0, gietbeurt: 0, wcEend: 0, spook: 0, friet: 0, kookReeks: 0, spaghetti: 0, feest: 0, vampier: 0, zoon: 0, blut: 0, pauw: 0, hamster: 0, aagje: 0, snoekWeek: 0 }
+    necro: 0, gietbeurt: 0, wcEend: 0, spook: 0, friet: 0, kookReeks: 0, spaghetti: 0, feest: 0, vampier: 0, zoon: 0, blut: 0, pauw: 0, hamster: 0, aagje: 0, snoekWeek: 0, visser: 0, goudvis: 0 }
   const waterPerDag: Record<string, Set<string>> = {}, kookDagen: string[] = [], gerechten: Record<string, number> = {}
   for (const [key, v] of Object.entries(done)) {
     if (v.by !== n) continue
@@ -139,6 +142,7 @@ function feiten(n: string, done: Record<string, Done>, aw: Record<string, Aanwez
   f.pauw = SLOTS.every(s => x.eq[s]) ? 1 : 0
   f.hamster = x.lijst.filter(l => !l.done && l.by === n).length >= 15 ? 1 : 0
   f.aagje = x.aagje ? 1 : 0
+  f.visser = x.vangst?.n ?? 0; f.goudvis = x.vangst?.goud ?? 0
   // geheim, uit de aanwezigheid
   let zoon = 0
   for (const a of Object.values(aw)) {
@@ -189,11 +193,13 @@ export default function Prestaties({ me, done, stats, lijst }: Props) {
     setBekeken(b => { const nb = b.includes(n) ? b : [...b, n]; schrijf(aagjeKey, nb); return nb })
   }
 
+  // vissen aangetikt in de achtergrond (Zee.tsx), per toestel
+  const [vangst] = useState<Vangst>(leesVangst)
   const sm = useMemo(() => samen(done), [done])
   const alle = useMemo(() => Object.fromEntries(PEOPLE.map(p => {
     const s = stats[p.n]
     return [p.n, feiten(p.n, done, aw, s?.earned ?? 0, s?.owned.length ?? 0, Object.keys(s?.meubels ?? {}).length, sm,
-      { bal: s?.bal ?? -1, eq: s?.eq ?? {}, lijst, aagje: p.n === me && PEOPLE.every(x => bekeken.includes(x.n)) })]
+      { bal: s?.bal ?? -1, eq: s?.eq ?? {}, lijst, aagje: p.n === me && PEOPLE.every(x => bekeken.includes(x.n)), vangst: p.n === me ? vangst : undefined })]
   })), [done, aw, stats, sm, lijst, bekeken, me])
 
   // wat je zelf ooit behaald hebt blijft behaald (sommige geheimen hangen af van je toestand van nu)
