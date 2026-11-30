@@ -40,6 +40,9 @@ export default function Eten({ me, run, award, done, lijst, eqOf }: Props) {
   const [aw, setAw] = useState<Record<string, Aanwezig>>({})
   const [menu, setMenu] = useState<Record<string, Menu>>({})
   const [edit, setEdit] = useState<string | null>(null)
+  // enkel vanavond staat standaard open; andere dagen zijn een compacte regel die je openklikt
+  const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const toggle = (d: string) => setOpen(o => { const n = new Set(o); if (n.has(d)) n.delete(d); else n.add(d); return n })
 
   useEffect(() => {
     const u1 = onSnapshot(query(collection(db, 'aanwezig'), where('d', '>=', van), orderBy('d')),
@@ -69,12 +72,23 @@ export default function Eten({ me, run, award, done, lijst, eqOf }: Props) {
       const gasten = PEOPLE.reduce((a, p) => a + (status(p.n, d).s !== 'weg' ? status(p.n, d).g : 0), 0)
       const kok = m?.kok ? byName[m.kok] : null
       const kookKey = d + ':koken', gekookt = done[kookKey]
-      return <Card key={d} className={`mb-4 ${i === 0 ? 'border-coin' : ''}`}>
+      const dicht = i > 0 && !open.has(d) && edit !== d
+      const kop = <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-pixel text-lg font-bold">{i === 0 ? 'Vanavond' : fmt(day)}</h3>
+        <span className="font-pixel text-sm text-coin">{eters.length + gasten} {eters.length + gasten === 1 ? 'eter' : 'eters'}{i > 0 && <span className="ml-2 text-foreground">{dicht ? '▾' : '▴'}</span>}</span>
+      </div>
+      if (dicht) return <Card key={d} className="mb-3">
+        <button className="block w-full p-3 text-left" aria-expanded={false} onClick={() => toggle(d)}>
+          {kop}
+          <span className="mt-1 flex gap-2 text-sm">
+            <span className="min-w-0 flex-1 truncate">{m?.g || <span className="text-muted-foreground">Nog geen gerecht</span>}{' · '}{kok ? <b>{kok.n} kookt</b> : <span className="text-muted-foreground">geen kok</span>}</span>
+            <span className={mine.s === 'weg' ? 'text-muted-foreground' : mine.s === 'laat' ? 'text-coin' : ''}>Ik: {S_LABEL[mine.s]}{mine.g > 0 && mine.s !== 'weg' ? ` +${mine.g}` : ''}</span>
+          </span>
+        </button>
+      </Card>
+      return <Card key={d} className={`mb-3 ${i === 0 ? 'border-coin' : ''}`}>
         <CardContent className="flex flex-col gap-3 p-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="font-pixel text-lg font-bold">{i === 0 ? 'Vanavond' : fmt(day)}</h3>
-            <span className="font-pixel text-sm text-coin">{eters.length + gasten} {eters.length + gasten === 1 ? 'eter' : 'eters'}</span>
-          </div>
+          {i > 0 ? <button className="text-left" aria-expanded onClick={() => toggle(d)}>{kop}</button> : kop}
 
           {/* menu */}
           {edit === d
@@ -102,11 +116,11 @@ export default function Eten({ me, run, award, done, lijst, eqOf }: Props) {
           </div>
 
           {/* wie eet mee */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {PEOPLE.map(p => { const a = status(p.n, d); return <div key={p.n} title={a.r || S_LABEL[a.s]}
               className={`flex items-center gap-1 border-2 pr-1.5 text-xs ${a.s === 'weg' ? 'border-dashed border-muted opacity-50' : a.s === 'laat' ? 'border-coin' : 'border-foreground'}`}>
-              <Avatar p={p} eq={eqOf(p.n)} size={32} />
-              <span>{p.n} {S_ICON[a.s]}{a.s === 'laat' && a.uur ? ' ' + a.uur : ''}{a.g > 0 && a.s !== 'weg' ? ` +${a.g}` : ''}</span>
+              <Avatar p={p} eq={eqOf(p.n)} size={24} />
+              <span>{p.n}{a.s !== 'thuis' && ' ' + S_ICON[a.s]}{a.s === 'laat' && a.uur ? ' ' + a.uur : ''}{a.g > 0 && a.s !== 'weg' ? ` +${a.g}` : ''}</span>
             </div> })}
           </div>
           {PEOPLE.some(p => status(p.n, d).s === 'laat') && <small className="-mt-1 text-xs text-coin">Bord opzijzetten voor: {PEOPLE.filter(p => status(p.n, d).s === 'laat').map(p => p.n + (status(p.n, d).uur ? ` (${status(p.n, d).uur})` : '')).join(', ')}</small>}
