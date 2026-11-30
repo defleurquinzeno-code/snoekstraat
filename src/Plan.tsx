@@ -17,6 +17,7 @@ export type Meubel = {
   k?: Kant          // rugkant / hoofdeinde / richting "omhoog" bij een trap
   plant?: string    // koppeling met PLANTS (healthbar)
   vast?: boolean    // hoort bij het huis, niet te koop (dakraam, trap)
+  neer?: boolean    // trap die naar beneden gaat (in 3D: een gat met leuning)
 }
 export type Vloer = 'hout' | 'laminaat' | 'tegel' | 'tapijt' | 'buiten'
 export type Kamer = { id: string; n: string; r: Rect[]; vloer: Vloer; van?: string; taken?: string[]; plek?: [number, number]; m: Meubel[] }
@@ -46,7 +47,7 @@ export const koopbaar = (k: Kamer) => k.van ? k.m.filter(m => !m.vast) : []
 /* ---------- krot: zo begint elke kamer ---------- */
 const OPBERG = ['kast', 'rek', 'kleerrek', 'commode', 'boekenkast']
 const BLAD = ['bureau', 'tafel', 'bijzettafel', 'nachtkast', 'commode']
-function krot(k: Kamer, owned: Set<string>): Meubel[] {
+export function krot(k: Kamer, owned: Set<string>): Meubel[] {
   const items = koopbaar(k), heb = items.filter(m => owned.has(m.id)), has = (ts: string[]) => heb.some(m => ts.includes(m.t))
   const [x, y, w, h] = k.r[0], cx = x + w / 2, cy = y + h / 2
   const at = (ts: string[], fb: Rect): Rect => items.find(m => ts.includes(m.t))?.r ?? fb
@@ -60,9 +61,9 @@ function krot(k: Kamer, owned: Set<string>): Meubel[] {
 }
 
 /* ---------- tekenen ---------- */
-const S = 8 // pixels per tegel
-const HP = (hp: number) => hp > 66 ? '#4cd18a' : hp > 33 ? '#ffd23f' : '#ff4a3a'
-const dk = (hex: string, f = 0.7) => {
+export const S = 8 // pixels per tegel
+export const HP = (hp: number) => hp > 66 ? '#4cd18a' : hp > 33 ? '#ffd23f' : '#ff4a3a'
+export const dk = (hex: string, f = 0.7) => {
   const n = parseInt(hex.slice(1), 16)
   if (hex.length !== 7 || Number.isNaN(n)) return hex
   const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, '0')
@@ -85,7 +86,7 @@ const LEAF = ['..g..g..', '.gGg.Gg.', 'gGgGgGgG', '.GgGgGg.', 'gGgGgGgg', '.gGgG
 const LC: Record<string, string> = { g: '#3fae4a', G: '#1f6e34', t: '#d9774a', T: '#a8512c' }
 const CLOTH = ['#ff6b4a', '#3fd0b6', '#ffd23f', '#6b8adf', '#f4efe1', '#333', '#b48cff']
 
-function draw(m: Meubel): ReactElement[] {
+export function draw(m: Meubel): ReactElement[] {
   const b: Px = { x: m.r[0] * S, y: m.r[1] * S, w: m.r[2] * S, h: m.r[3] * S }
   const c = m.c, o: (ReactElement | null)[] = [], hor = b.w >= b.h
   const lines = (n: number, fill: string, along = hor) => { for (let i = 1; i < n; i++) o.push(along ? R(b.x + b.w * i / n, b.y + 1, 1, b.h - 2, fill) : R(b.x + 1, b.y + b.h * i / n, b.w - 2, 1, fill)) }
@@ -253,7 +254,7 @@ function draw(m: Meubel): ReactElement[] {
 }
 
 // vloerpatronen (SVG-patterns)
-function Patterns() {
+export function Patterns() {
   return <defs>
     <pattern id="v-hout" width="16" height="4" patternUnits="userSpaceOnUse"><rect width="16" height="4" fill="#b98a58" /><rect y="3.5" width="16" height="0.5" fill="#9a6e42" /><rect x="10" width="0.5" height="4" fill="#9a6e42" /></pattern>
     <pattern id="v-laminaat" width="16" height="4" patternUnits="userSpaceOnUse"><rect width="16" height="4" fill="#cdb898" /><rect y="3.5" width="16" height="0.5" fill="#b09a78" /><rect x="5" width="0.5" height="4" fill="#b09a78" /></pattern>
@@ -280,6 +281,17 @@ function walls(v: Verdiep) {
 }
 
 export type Pick = { kamer: Kamer; m?: Meubel }
+/** Wat er in een kamer te zien is: krot + gekochte meubels; in je eigen kamer ook de nog te kopen meubels (ghost). */
+export function zichtbaar(k: Kamer, owned: Record<string, Set<string>>, me: string) {
+  const mine = k.van === me, heb = k.van ? owned[k.van] ?? new Set<string>() : null
+  const list: { m: Meubel; ghost?: boolean; krot?: boolean }[] = []
+  if (heb) for (const m of krot(k, heb)) list.push({ m, krot: true })
+  for (const m of k.m) {
+    if (!heb || m.vast || heb.has(m.id)) list.push({ m })
+    else if (mine) list.push({ m, ghost: true })
+  }
+  return list
+}
 type Props = {
   v: Verdiep
   owned: Record<string, Set<string>>   // per huisgenoot: gekochte meubel-id's
@@ -307,13 +319,7 @@ export default function PlanView({ v, owned, me, eqOf, plantHp, alert, sel, onPi
   const floors = v.kamers.map(k => k.r.map((r, i) => <rect key={k.id + i} x={r[0] * S} y={r[1] * S} width={r[2] * S} height={r[3] * S} fill={`url(#v-${k.vloer})`} />))
   const items: ReactElement[] = [], over: ReactElement[] = []
   for (const k of v.kamers) {
-    const mine = k.van === me, heb = k.van ? owned[k.van] ?? new Set<string>() : null
-    const list: { m: Meubel; ghost?: boolean; krot?: boolean }[] = []
-    if (heb) for (const m of krot(k, heb)) list.push({ m, krot: true })
-    for (const m of k.m) {
-      if (!heb || m.vast || heb.has(m.id)) list.push({ m })
-      else if (mine) list.push({ m, ghost: true })
-    }
+    const list = zichtbaar(k, owned, me)
     // tapijten en vloerdingen eerst, dakramen laatst
     const order = (t: string) => ['tapijt', 'vlek'].includes(t) ? 0 : t === 'dakraam' ? 2 : 1
     list.sort((a, b) => order(a.m.t) - order(b.m.t))

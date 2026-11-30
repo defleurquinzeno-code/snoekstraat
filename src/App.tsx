@@ -14,7 +14,9 @@ import { Zee } from './Zee'
 import type { Eq } from './Avatar'
 import credits from './credits.json'
 import Eten from './Eten'
+import Prestaties from './Prestaties'
 import PlanView, { parsePlan, prijs, koopbaar } from './Plan'
+import IsoView from './Iso'
 import type { Pick, Meubel } from './Plan'
 import {
   PEOPLE, byName, nameForEmail, quests, qkey, iso, fmt, addD, START, MON, weekIdx, WASTE,
@@ -124,6 +126,8 @@ export default function App() {
   const [planJson, setPlanJson] = useState<string | null | undefined>(undefined)
   const [planErr, setPlanErr] = useState('')
   const [vd, setVd] = useState(0)
+  const [alles, setAlles] = useState(true)        // 3D: alle verdiepingen gestapeld
+  const [bovenaan, setBovenaan] = useState(false) // bovenaanzicht i.p.v. 3D
   const [pick, setPick] = useState<Pick | null>(null)
   const pending = useRef<{ c: Care; title: string; onDo?: () => void } | null>(null)
 
@@ -422,20 +426,29 @@ export default function App() {
         </div> : <>
           <p className="mb-3 text-sm text-muted-foreground">Tik op een kamer of meubel. ! = er moet gepoetst worden. Je eigen kamer begint als krot: koop je meubels met snokkers.</p>
           <div className="mb-3 flex flex-wrap gap-2">
-            {plan!.verdiepen.map((v, i) => <Button key={v.id} size="sm" variant={i === vd ? 'default' : 'outline'} onClick={() => { setVd(i); setPick(null) }}>{v.n}</Button>)}
+            {!bovenaan && <Button size="sm" variant={alles ? 'default' : 'outline'} onClick={() => { setAlles(true); setPick(null) }}>Huis</Button>}
+            {plan!.verdiepen.map((v, i) => <Button key={v.id} size="sm" variant={i === vd && (bovenaan || !alles) ? 'default' : 'outline'} onClick={() => { setVd(i); setAlles(false); setPick(null) }}>{v.n}</Button>)}
+            <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setBovenaan(b => !b); setPick(null) }}>{bovenaan ? '3D' : 'Plan'}</Button>
           </div>
-          <Card><CardContent className="p-2">
-            <div className="mx-auto" style={{ maxWidth: `min(100%, calc(72svh * ${(verdiep.w + 2) / (verdiep.h + 2)}))` }}>
-              <PlanView v={verdiep} owned={ownedM} me={me} eqOf={n => stats[n]?.eq ?? {}} plantHp={plantHp} alert={alert}
-                sel={pick?.m?.id ?? pick?.kamer.id} onPick={p => setPick(p)} />
-            </div>
+          <Card><CardContent className="p-2" style={{ background: '#2e2640' }}>
+            {bovenaan
+              ? <div className="mx-auto" style={{ maxWidth: `min(100%, calc(72svh * ${(verdiep.w + 2) / (verdiep.h + 2)}))` }}>
+                <PlanView v={verdiep} owned={ownedM} me={me} eqOf={n => stats[n]?.eq ?? {}} plantHp={plantHp} alert={alert}
+                  sel={pick?.m?.id ?? pick?.kamer.id} onPick={p => setPick(p)} />
+              </div>
+              : <div className="mx-auto max-w-2xl">
+                <IsoView plan={plan!} vd={alles ? null : Math.min(vd, plan!.verdiepen.length - 1)} owned={ownedM} me={me} eqOf={n => stats[n]?.eq ?? {}}
+                  plantHp={plantHp} alert={alert} sel={pick?.m?.id ?? pick?.kamer.id} onPick={p => setPick(p)}
+                  onFloor={i => { setVd(i); setAlles(false); setPick(null) }} />
+              </div>}
           </CardContent></Card>
+          {!bovenaan && alles && <p className="mt-2 text-xs text-muted-foreground">Tik op een verdieping om binnen te kijken.</p>}
           {pickInfo()}
 
           {mijnKamer && <>
             <h3 className="mt-6 mb-2 font-pixel text-xl font-bold">Mijn kamer</h3>
             <p className="mb-3 text-sm text-muted-foreground">Je hebt {my.bal} snokkers. Gekocht = meteen in je kamer.
-              {mijnKamer.i !== vd && <> <button className="text-coin underline" onClick={() => { setVd(mijnKamer.i); setPick(null) }}>Toon mijn kamer</button></>}</p>
+              {(mijnKamer.i !== vd || alles) && <> <button className="text-coin underline" onClick={() => { setVd(mijnKamer.i); setAlles(false); setPick(null) }}>Toon mijn kamer</button></>}</p>
             {koopbaar(mijnKamer.k).map(m => {
               const heb = my.meubels[m.id] !== undefined, p = prijs(m)
               return <div key={m.id} className={`mb-2 flex items-center gap-3 border-4 bg-card p-2 ${heb ? 'border-dashed border-muted opacity-60' : 'border-foreground'}`}>
@@ -570,6 +583,8 @@ export default function App() {
 
         <Uiterlijk p={byName[me]} eq={my.eq} look={looks[me] ?? {}}
           save={lk => guard(async () => { await setDoc(doc(db, 'look', me), lk); setLooks(o => ({ ...o, [me]: lk })) })} />
+
+        <Prestaties me={me} done={done} stats={stats} />
 
         <h2 className="mt-8 font-pixel text-2xl font-bold">Winkel</h2>
         <p className="mb-4 text-sm text-muted-foreground">Je hebt {my.bal} snokkers. Gekocht = meteen aan; tik nog eens om uit of aan te doen.</p>
