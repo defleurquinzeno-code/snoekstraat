@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from 'firebase/auth'
-import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth'
+import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth'
 import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, updateDoc, addDoc } from 'firebase/firestore'
 import { auth, db, provider } from './firebase'
 import { Button } from '@/components/ui/8bit/button'
@@ -95,11 +95,22 @@ export default function App() {
     if (Math.floor((stats[me].earned + pts) / XPL) + 1 > before) setTimeout(() => say(`LEVEL UP! Level ${before + 1}`), 1900)
   }
 
+  // iPhone/iPad en de app vanaf het beginscherm: inloggen via doorverwijzing, elders via popup
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+  useEffect(() => {
+    if (DEMO) return
+    getRedirectResult(auth).catch(e => setErr(`Inloggen mislukt (${(e as { code?: string }).code ?? 'onbekend'}). Probeer opnieuw.`))
+  }, [])
   async function login() {
-    try { await signInWithPopup(auth, provider) } catch (e) {
+    setErr('')
+    try {
+      if (ios || standalone) await signInWithRedirect(auth, provider)
+      else await signInWithPopup(auth, provider)
+    } catch (e) {
       const code = (e as { code?: string }).code
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') await signInWithRedirect(auth, provider)
-      else if (code !== 'auth/popup-closed-by-user') setErr('Inloggen mislukt. Probeer opnieuw.')
+      else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') setErr(`Inloggen mislukt (${code ?? 'onbekend'}). Probeer opnieuw.`)
     }
   }
 

@@ -7,7 +7,7 @@ Taal van de app en van commits: Nederlands (Vlaams).
 ## Stack
 - Vite + React 19 + TypeScript, Tailwind v4, componenten van 8bitcn/ui (`src/components/ui/8bit/`).
 - Firebase: Google-login + Firestore (project `snoekstraat-a15ff`). Config in `src/firebase.ts` (publieke webkeys, geen geheimen).
-- Hosting: GitHub Pages via `.github/workflows/deploy.yml`. **Elke push naar `main` bouwt en publiceert automatisch** (± 1 min).
+- Hosting: **Firebase Hosting** (https://snoekstraat-a15ff.web.app) via `.github/workflows/deploy.yml` en `firebase.json`; GitHub-secret `FIREBASE_SERVICE_ACCOUNT`. **Elke push naar `main` bouwt en publiceert automatisch** (± 1–2 min). Niet terug naar GitHub Pages: inloggen op iPhone werkt enkel als de app op hetzelfde domein staat als `authDomain`.
 - Avatars: LPC-sprites in `public/sprites/*.png` (strip van 9 frames van 64×64, rij "walk naar beneden"), samengesteld in `src/Avatar.tsx`.
 
 ## Waar staat wat

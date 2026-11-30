@@ -1,7 +1,7 @@
 # Snoekstraat
 
 Huis-app voor de Snoekstraat: quests, snokkers, planten en de boodschappenlijst.
-Live op https://zenodagoat67.github.io/snoekstraat
+Live op https://snoekstraat-a15ff.web.app
 
 ## Zelf iets aanpassen
 Bijna alles staat in **`src/data.ts`**:
@@ -12,7 +12,7 @@ Bijna alles staat in **`src/data.ts`**:
 - `XPL` – hoeveel xp per level
 
 Op github.com: open het bestand, klik op het potloodje, pas aan, kies **Commit changes**.
-Na ± 1 minuut staat de nieuwe versie online (tabblad *Actions* toont de voortgang).
+Na ± 1–2 minuten staat de nieuwe versie online op https://snoekstraat-a15ff.web.app (tabblad *Actions* toont de voortgang).
 
 De gegevens (snokkers, afgevinkte quests, kleerkast, lijst) staan in Firebase en blijven bij een update gewoon bewaard.
 Toegangsregels voor Firebase: `firestore.rules` (plakken in Firestore > Regels).

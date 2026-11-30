@@ -4,7 +4,7 @@ import { initializeFirestore, persistentLocalCache } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDlH7PnJ3_Lmp9yU9sSSYtI3LjlTLAA8Wc',
-  authDomain: 'snoekstraat-a15ff.firebaseapp.com',
+  authDomain: 'snoekstraat-a15ff.web.app',
   projectId: 'snoekstraat-a15ff',
   storageBucket: 'snoekstraat-a15ff.firebasestorage.app',
   messagingSenderId: '405891858351',
