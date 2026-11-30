@@ -1,6 +1,28 @@
 rules_version = '2';
+
+// ===============================================================
+// Gegevensmodel waar deze regels van uitgaan
+// ===============================================================
+//
+// klaar/{id}  – een afgevinkte taak = snokkers
+//   id: 'JJJJ-MM-DD:<sleutel>' (sleutel uit de lijst hieronder) of 'kocht-<lijst-id>'
+//   by: string (naam, = ingelogde huisgenoot), pts: int 1..30 (kocht-: precies 2)
+//   t: string 1..100 (titel), at: int (ms, ± 10 min van nu)
+//   on: string ≤ 40 (optioneel, datumlabel), foto: string ≤ 40 (optioneel, id in foto/)
+// kast/{Naam} – kleerkast: owned: lijst van winkel-id's, eq: map slot -> winkel-id (moet in owned zitten)
+// lijst/{id}  – boodschappen: t: string 1..80, by: naam, done: bool, at: int (ms)
+// huis/{id}   – grondplan (structuur nog in opbouw, enkel voor huisgenoten)
+// foto/{id}   – dagboek: by, k: string ≤ 40, t: string 1..100, at: int, img: 'data:image/…' < 900 kB
+//               r: map naam -> emoji (≤ 8 tekens), n: int ≥ 0 (aantal reacties, enkel ± 1)
+// foto/{id}/reactie/{rid} – by, t: string ≤ 500, at: int, img: optioneel 'data:image/…' < 900 kB
+//
+// Bij nieuwe quest-/taaksleutels (src/data.ts), winkelitems (SHOP) of slots: ook hier aanvullen.
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---------- wie ben je ----------
     // huisgenoten herkend via de SHA-256 van hun Google-adres (zelfde als `h` in src/data.ts),
     // zodat er geen e-mailadressen leesbaar in de openbare repository staan
     function naam() {
@@ -14,44 +36,169 @@ service cloud.firestore {
     function huisgenoot() {
       return request.auth != null && request.auth.token.email_verified == true && naam() != '';
     }
-    // quests, water en gekochte boodschappen: lezen mag iedereen van het huis,
-    // schrijven enkel op je eigen naam
+    // het bestaande document is van jou
+    function vanMij() {
+      return resource.data.by == naam();
+    }
+
+    // ---------- algemene controles ----------
+    function tekst(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    // tijdstip in ms (Date.now()) moet ongeveer nu zijn: geen datums in de toekomst of het verleden
+    function rondNu(v) {
+      return v is int
+        && v > request.time.toMillis() - 600000
+        && v < request.time.toMillis() + 600000;
+    }
+    // verkleinde foto als data-URL
+    function afbeelding(v) {
+      return v is string && v.size() < 900000 && v.matches('data:image/[a-z]+;base64,.*');
+    }
+
+    // ---------- klaar: snokkers ----------
+    // sleutels die enkel vandaag afgevinkt worden (healthbars: planten en poetsen)
+    function zorgSleutel(k) {
+      return k.matches('water-p[1-8]')
+        || k in ['taak-badkamer', 'taak-keuken', 'taak-vloeren', 'taak-koelkast', 'taak-oven', 'taak-filters'];
+    }
+    // vaste weekquests: mogen tot 8 dagen ervoor of erna afgevinkt worden
+    function questSleutel(k) {
+      return k in ['vuilnis', 'bonsai-redden'];
+    }
+    // de datum in de id ligt binnen `dagen` dagen van nu (± 1 dag speling voor de tijdzone)
+    function datumDichtbij(datum, dagen) {
+      let d = datum.split('-');
+      let t = timestamp.date(int(d[0]), int(d[1]), int(d[2]));
+      return t > request.time - duration.value(dagen + 1, 'd')
+        && t < request.time + duration.value(dagen + 1, 'd');
+    }
+    function geldigeKlaarId(id) {
+      let delen = id.split(':');
+      return (
+          id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}:[a-z0-9-]{1,40}')
+          && ((zorgSleutel(delen[1]) && datumDichtbij(delen[0], 0))
+              || (questSleutel(delen[1]) && datumDichtbij(delen[0], 8)))
+        ) || (
+          // boodschap gekocht: enkel als dat item echt op de lijst staat en afgevinkt is
+          id.matches('kocht-[A-Za-z0-9]{1,40}')
+          && request.resource.data.pts == 2
+          && exists(/databases/$(database)/documents/lijst/$(id.split('-')[1]))
+          && get(/databases/$(database)/documents/lijst/$(id.split('-')[1])).data.done == true
+        );
+    }
+    function geldigeKlaar(d, id) {
+      return d.keys().hasAll(['by', 'pts', 't', 'at'])
+        && d.keys().hasOnly(['by', 'pts', 't', 'at', 'on', 'foto'])
+        && d.by == naam()
+        && d.pts is int && d.pts >= 1 && d.pts <= 30
+        && tekst(d.t, 1, 100)
+        && rondNu(d.at)
+        && (!('on' in d) || tekst(d.on, 0, 40))
+        && (!('foto' in d) || tekst(d.foto, 1, 40))
+        && geldigeKlaarId(id);
+    }
     match /klaar/{id} {
       allow read: if huisgenoot();
-      allow create, update: if huisgenoot() && request.resource.data.by == naam()
-        && request.resource.data.pts is number && request.resource.data.pts <= 30;
-      allow delete: if huisgenoot();
+      allow create: if huisgenoot() && geldigeKlaar(request.resource.data, id);
+      // opnieuw opslaan of ongedaan maken: enkel je eigen afvinking
+      allow update: if huisgenoot() && vanMij() && geldigeKlaar(request.resource.data, id);
+      allow delete: if huisgenoot() && vanMij();
     }
-    // kleerkast: enkel je eigen mannetje aankleden
+
+    // ---------- kast: enkel je eigen mannetje aankleden ----------
+    function geldigeKast(d) {
+      let winkel = ['pet', 'bril', 'muts', 'baard', 'streep', 'hoge', 'cape', 'zwaard', 'snoek', 'viking', 'goud', 'kroon', 'harnas'];
+      let slots = ['hat', 'face', 'beard', 'shirt', 'back', 'hand', 'pet', 'armor'];
+      return d.keys().hasOnly(['owned', 'eq'])
+        && d.owned is list && d.owned.size() <= 50 && d.owned.hasOnly(winkel)
+        && d.eq is map && d.eq.keys().hasOnly(slots)
+        // je kunt enkel dragen wat je gekocht hebt
+        && d.eq.values().hasOnly(d.owned);
+    }
     match /kast/{wie} {
       allow read: if huisgenoot();
-      allow write: if huisgenoot() && wie == naam();
+      allow create, update: if huisgenoot() && wie == naam() && geldigeKast(request.resource.data);
+      allow delete: if false;
     }
-    // boodschappenlijst: samen beheren
+
+    // ---------- lijst: boodschappen, samen beheren ----------
+    function geldigItem(d) {
+      return d.keys().hasAll(['t', 'by', 'done', 'at'])
+        && d.keys().hasOnly(['t', 'by', 'done', 'at'])
+        && tekst(d.t, 1, 80)
+        && d.by is string && d.by.size() <= 20
+        && d.done is bool
+        && d.at is int;
+    }
     match /lijst/{id} {
-      allow read, write: if huisgenoot();
+      allow read: if huisgenoot();
+      allow create: if huisgenoot() && geldigItem(request.resource.data)
+        && request.resource.data.by == naam()
+        && request.resource.data.done == false
+        && rondNu(request.resource.data.at);
+      // iedereen mag afvinken (enkel `done` verandert)
+      allow update: if huisgenoot() && geldigItem(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
+      // gekochte items wissen mag iedereen
+      allow delete: if huisgenoot();
     }
-    // grondplan van het huis: staat bewust niet in de openbare code, enkel hier
+
+    // ---------- huis: grondplan ----------
+    // staat bewust niet in de openbare code, enkel in Firestore; structuur nog in opbouw
     match /huis/{id} {
       allow read, write: if huisgenoot();
     }
-    // dagboek: foto's als bewijs (verkleinde JPEG als tekst). Enkel op je eigen naam plaatsen,
-    // iedereen mag reageren (veld r), enkel de maker mag de foto wissen
+
+    // ---------- foto: dagboek ----------
+    function geldigeFoto(d) {
+      return d.keys().hasAll(['by', 'k', 't', 'at', 'img'])
+        && d.keys().hasOnly(['by', 'k', 't', 'at', 'img'])
+        && d.by == naam()
+        && tekst(d.k, 1, 40)
+        && tekst(d.t, 1, 100)
+        && rondNu(d.at)
+        && afbeelding(d.img);
+    }
+    // emoji: je past enkel je eigen naam aan in r
+    function eigenEmoji() {
+      let voor = resource.data.get('r', {});
+      let na = request.resource.data.get('r', {});
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r'])
+        && na is map
+        && na.diff(voor).affectedKeys().hasOnly([naam()])
+        && (!(naam() in na) || tekst(na[naam()], 1, 8));
+    }
+    // teller van reacties: enkel precies 1 omhoog of omlaag, nooit negatief
+    function tellerStap() {
+      let voor = resource.data.get('n', 0);
+      let na = request.resource.data.get('n', 0);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
+        && na is int && na >= 0
+        && (na == voor + 1 || na == voor - 1);
+    }
     match /foto/{id} {
       allow read: if huisgenoot();
-      allow create: if huisgenoot() && request.resource.data.by == naam()
-        && request.resource.data.img is string && request.resource.data.img.size() < 900000;
-      allow update: if huisgenoot()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r', 'n']);
-      allow delete: if huisgenoot() && resource.data.by == naam();
-      // reacties onder een foto: tekst en/of een eigen foto, enkel je eigen reactie wissen
+      allow create: if huisgenoot() && geldigeFoto(request.resource.data);
+      allow update: if huisgenoot() && (eigenEmoji() || tellerStap());
+      allow delete: if huisgenoot() && vanMij();
+
+      // reacties onder een foto: tekst en/of een eigen foto, niet aanpasbaar, enkel je eigen wissen
+      function geldigeReactie(d) {
+        return d.keys().hasAll(['by', 't', 'at'])
+          && d.keys().hasOnly(['by', 't', 'at', 'img'])
+          && d.by == naam()
+          && tekst(d.t, 0, 500)
+          && rondNu(d.at)
+          && (!('img' in d) || afbeelding(d.img))
+          && (d.t.size() > 0 || 'img' in d);
+      }
       match /reactie/{rid} {
         allow read: if huisgenoot();
-        allow create: if huisgenoot() && request.resource.data.by == naam()
-          && request.resource.data.t is string && request.resource.data.t.size() <= 500
-          && (!('img' in request.resource.data)
-              || (request.resource.data.img is string && request.resource.data.img.size() < 900000));
-        allow delete: if huisgenoot() && resource.data.by == naam();
+        allow create: if huisgenoot() && geldigeReactie(request.resource.data)
+          && exists(/databases/$(database)/documents/foto/$(id));
+        allow update: if false;
+        allow delete: if huisgenoot() && vanMij();
       }
     }
   }

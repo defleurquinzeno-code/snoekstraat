@@ -238,8 +238,9 @@ export default function App() {
   const toggleCare = (c: Care, title: string, onDo?: () => void) => guard(async () => {
     const { k, dn, st } = careInfo(c)
     if (dn) {
+      if (dn.by !== me) return say(`Enkel ${dn.by} kan dit ongedaan maken`)
       await deleteDoc(doc(db, 'klaar', k))
-      if (dn.foto && dn.by === me) await deleteDoc(doc(db, 'foto', dn.foto))
+      if (dn.foto) await deleteDoc(doc(db, 'foto', dn.foto))
       say('Ongedaan gemaakt')
     }
     else if (st.open) {
@@ -274,7 +275,7 @@ export default function App() {
         <small className="block text-muted-foreground">{c.s}{p && !dn ? ` · beurt van ${p.n}` : ''}<br />{careStatus(c)}</small>
       </div>
       <span className="font-pixel font-bold text-coin">+{c.pts}</span>
-      <Button size="icon" variant={dn ? 'secondary' : 'default'} disabled={!dn && !st.open} aria-label={(dn ? 'Ongedaan: ' : 'Gedaan: ') + title}
+      <Button size="icon" variant={dn ? 'secondary' : 'default'} disabled={dn ? dn.by !== me : !st.open} aria-label={(dn ? 'Ongedaan: ' : 'Gedaan: ') + title}
         onClick={() => toggleCare(c, title)}>{dn ? '✓' : st.open && needsPhoto(c) ? '📷' : ''}</Button>
     </div>
   }
@@ -326,6 +327,7 @@ export default function App() {
               </div>
               <span className="font-pixel font-bold text-coin">+{q.pts}</span>
               <Button size="icon" variant={dn ? 'secondary' : 'default'} aria-label={(dn ? 'Ongedaan: ' : 'Gedaan: ') + q.t}
+                disabled={dn ? dn.by !== me : Math.abs(+q.d - +today) > 8 * 864e5}
                 onClick={() => guard(async () => { if (dn) { await deleteDoc(doc(db, 'klaar', k)); say('Ongedaan gemaakt') } else await award(k, q.pts, q.t) })}>{dn ? '✓' : ''}</Button>
             </div>
           </div>
@@ -351,7 +353,7 @@ export default function App() {
                 <Progress value={st.hp} variant="retro" progressBg={hpColor(st.hp)} className="h-3" />
                 <p className="text-left text-xs text-muted-foreground">{pl.s}<br />{careStatus(pl)}</p>
                 <div className="mt-auto flex gap-2">
-                  <Button className="flex-1" variant={dn ? 'secondary' : 'default'} disabled={!dn && !st.open}
+                  <Button className="flex-1" variant={dn ? 'secondary' : 'default'} disabled={dn ? dn.by !== me : !st.open}
                     onClick={() => toggleCare(pl, plantTitle(pl), () => { setWatering(pl.id); setTimeout(() => setWatering(''), 1900) })}>
                     {dn ? '✓ Ongedaan' : st.open ? `Water +${pl.pts}` : `Vanaf ${short(st.opens)}`}
                   </Button>
@@ -422,7 +424,10 @@ export default function App() {
             <Button size="icon" variant={r.done ? 'secondary' : 'default'} aria-label={'Gekocht: ' + r.t}
               onClick={() => guard(async () => {
                 await updateDoc(doc(db, 'lijst', r.id), { done: !r.done })
-                if (!r.done) await award('kocht-' + r.id, 2, 'Gekocht: ' + r.t); else await deleteDoc(doc(db, 'klaar', 'kocht-' + r.id))
+                // snokkers voor kopen: enkel één keer per item, en enkel je eigen afvinking terugdraaien
+                const kk = 'kocht-' + r.id, prev = done[kk]
+                if (!r.done) { if (!prev) await award(kk, 2, 'Gekocht: ' + r.t) }
+                else if (prev?.by === me) await deleteDoc(doc(db, 'klaar', kk))
               })}>{r.done ? '✓' : ''}</Button>
           </div>)}
         <div className="mt-4 flex flex-wrap gap-4">
