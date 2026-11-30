@@ -1,13 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // huisgenoten herkend via de SHA-256 van hun Google-adres (zelfde als `h` in src/data.ts),
+    // zodat er geen e-mailadressen leesbaar in de openbare repository staan
     function naam() {
       return {
-        'defleurquinzeno@gmail.com': 'Zeno',
-        'louis.morias3@gmail.com': 'Louis',
-        'gaetandemeurichy@gmail.com': 'Gaetan',
-        'tymenvanhimme@gmail.com': 'Tymen'
-      }.get(request.auth.token.email.lower(), '');
+        '32d4ebdc6475e52887dabf8cc42af9cb700e714c370bd9c99acda1aa5b6c278b': 'Zeno',
+        '8ce2028a0724aff3947758a6d1bb9727f44337876a8628653bd51c8c3af235d3': 'Louis',
+        'b88e95fea1b30a5cc0b82818307a70902eea986b77e5209257b48103f519aefd': 'Gaetan',
+        '28e2f49c2147970d1a404951f0a8dedadd4904c8d602950c5ba9045c77d5c586': 'Tymen'
+      }.get(hashing.sha256(request.auth.token.email.lower()).toHexString().lower(), '');
     }
     function huisgenoot() {
       return request.auth != null && request.auth.token.email_verified == true && naam() != '';
