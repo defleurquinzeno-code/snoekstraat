@@ -18,6 +18,7 @@ import Prestaties from './Prestaties'
 import Meldingen from './Meldingen'
 import Lade from './Lade'
 import Vandaag, { type Item } from './Vandaag'
+import PixIcon from './PixIcon'
 import PlanView, { parsePlan, prijs, koopbaar } from './Plan'
 import IsoView from './Iso'
 import type { Pick, Meubel } from './Plan'
@@ -180,7 +181,7 @@ export default function App() {
     if (!me || DEMO || tab !== 'dagboek') return
     return onSnapshot(query(collection(db, 'foto'), orderBy('at', 'desc'), limit(40)),
       s => setFotos(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Foto, 'id'>) }))),
-      () => setErr('Dagboek laden mislukt.'))
+      () => setErr('Snoekgram laden mislukt.'))
   }, [me, tab])
 
   const stats = useMemo(() => {
@@ -488,7 +489,7 @@ export default function App() {
       <p className="mt-1 text-xs text-muted-foreground">{!bovenaan && alles ? 'Tik op een verdieping om binnen te kijken.' : 'Tik op een kamer of meubel. ! = poetsen.'}</p>
     </>
 
-  const NAV: [Tab, string, string][] = [['huis', '🏠', 'Huis'], ['taken', '✅', 'Taken'], ['eten', '🍳', 'Eten'], ['dagboek', '📖', 'Dagboek'], ['ik', '🐟', 'Ik']]
+  const NAV: [Tab, string][] = [['huis', 'Huis'], ['taken', 'Taken'], ['eten', 'Eten'], ['dagboek', 'Snoekgram'], ['ik', 'Ik']]
 
   return (<LookContext.Provider value={looks}>
     <div className="mx-auto max-w-3xl px-3 pt-3 pb-28 sm:px-5">
@@ -541,7 +542,7 @@ export default function App() {
                 className={`flex flex-col items-center gap-1 border-4 bg-card p-1.5 ${dn ? 'border-dashed border-muted' : st.open ? 'border-foreground' : 'border-muted'}`}>
                 <PixelPlant m={pl.m} cls={st.hp < 34 ? 'droop' : 'sway'} size="size-14" />
                 <b className="w-full truncate font-pixel text-xs">{pl.n}</b>
-                <Progress value={st.hp} variant="retro" progressBg={hpColor(st.hp)} className="h-2 w-full" />
+                <div className="w-full px-1.5 py-1"><Progress value={st.hp} variant="retro" progressBg={hpColor(st.hp)} className="h-2 w-full" /></div>
                 <small className="text-[10px] text-muted-foreground">{dn ? '✓ vandaag' : st.open ? (st.late ? 'dorst!' : 'mag nu') : 'vanaf ' + short(st.opens)}</small>
               </button>
             })}
@@ -586,7 +587,7 @@ export default function App() {
 
       {/* DAGBOEK */}
       {tab === 'dagboek' && <section>
-        <h2 className="font-pixel text-2xl font-bold">Dagboek</h2>
+        <h2 className="font-pixel text-2xl font-bold">Snoekgram</h2>
         <p className="mb-4 text-sm text-muted-foreground">Bewijs dat het gedaan is, en plezier. Poetsen afvinken kan enkel met een foto; bij planten mag het.</p>
         {fotos.length === 0 && <p className="border-4 border-dashed border-muted p-4 text-muted-foreground">Nog geen foto's. Tijd om iets te poetsen!</p>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -684,11 +685,11 @@ export default function App() {
       {/* tabbalk met icoontjes en bolletjes */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t-4 border-foreground bg-background px-2 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
-          {NAV.map(([t, i, l]) => {
+          {NAV.map(([t, l]) => {
             const n = badge[t] ?? 0
             return <button key={t} onClick={() => go(t)} aria-current={tab === t ? 'page' : undefined} aria-label={n ? `${l}, ${n} open` : l}
               className={`flex min-h-12 flex-col items-center justify-center gap-0.5 border-4 ${tab === t ? 'border-coin bg-card text-coin' : 'border-transparent'}`}>
-              <span className="relative text-xl leading-none" aria-hidden>{i}
+              <span className="relative flex h-[22px] items-center" aria-hidden><PixIcon n={t} />
                 {n > 0 && <span className="absolute -top-1.5 -right-3.5 min-w-4 bg-accent px-0.5 text-center font-pixel text-[10px] leading-4 text-white">{n}</span>}
               </span>
               <span className="font-pixel text-[10px] font-bold sm:text-xs">{l}</span>

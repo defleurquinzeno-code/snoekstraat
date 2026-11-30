@@ -33,7 +33,7 @@ export const ACH: Ach[] = [
   { id: 'bonsai', i: '🌳', n: 'Bonsaiheld', d: 'Red de bonsai', f: 'bonsai', tiers: [1] },
   { id: 'poets', i: '🧽', n: 'Poetsridder', d: 'Doe poetstaken', f: 'poets', tiers: [3, 15, 40] },
   { id: 'koelkast', i: '🧊', n: 'IJskoude held', d: 'Kuis de koelkast uit', f: 'koelkast', tiers: [1, 4, 10] },
-  { id: 'foto', i: '📷', n: 'Fotograaf', d: 'Zet foto\'s in het dagboek', f: 'foto', tiers: [5, 25, 75] },
+  { id: 'foto', i: '📷', n: 'Fotograaf', d: 'Zet foto\'s op Snoekgram', f: 'foto', tiers: [5, 25, 75] },
   { id: 'chef', i: '👨‍🍳', n: 'Chef van de Snoekstraat', d: 'Kook voor het huis', f: 'koken', tiers: [1, 10, 30] },
   { id: 'kocht', i: '🛒', n: 'Boodschapper', d: 'Koop iets van de lijst', f: 'kocht', tiers: [10, 50, 150] },
   { id: 'rijk', i: '🪙', n: 'Snokkerbaron', d: 'Verdien snokkers', f: 'earned', tiers: [250, 1000, 3000] },
@@ -253,8 +253,11 @@ export default function Prestaties({ me, done, stats, lijst }: Props) {
                 style={{ background: i < lv ? (a.tiers.length === 1 ? TIER_C[2] : TIER_C[i]) : 'transparent' }} />)}
             </div>
             {next !== undefined
-              ? <><Progress value={Math.min(100, Math.max(0, Math.round((v - prev) / (next - prev) * 100)))} variant="retro" progressBg="bg-yellow-400" className="mt-auto h-2 w-full" />
-                <small className="font-pixel text-xs">{v} / {next}</small></>
+              // de retro-balk tekent zijn rand 4 px buiten zichzelf: ruimte rondom laten
+              ? <div className="mt-auto w-full px-1.5 pt-2">
+                <Progress value={Math.min(100, Math.max(0, Math.round((v - prev) / (next - prev) * 100)))} variant="retro" progressBg="bg-yellow-400" className="h-2 w-full" />
+                <small className="mt-2 block font-pixel text-xs">{v} / {next}</small>
+              </div>
               : <small className="mt-auto font-pixel text-xs text-coin">{a.h ? 'Geheim ✓' : 'Voltooid ✓'}</small>}
           </CardContent>
         </Card>
