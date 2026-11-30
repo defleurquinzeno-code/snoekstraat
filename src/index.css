@@ -84,8 +84,8 @@ body {
 @keyframes schrik { to { transform: translateX(-45vw) translateY(-12px); opacity: 0 } }
 @keyframes schrikterug { to { transform: translateX(45vw) translateY(-12px); opacity: 0 } }
 @keyframes spat { from { transform: rotate(var(--a)) translateX(0); opacity: 1 } to { transform: rotate(var(--a)) translateX(28px); opacity: 0 } }
-@keyframes plonstekst { 0% { transform: translate(-50%, 0); opacity: 0 } 10%, 75% { opacity: 1 } 100% { transform: translate(-50%, -36px); opacity: 0 } }
-@keyframes zeldenterug { 0% { transform: translateX(-120px) } 25%, 100% { transform: translateX(105vw) } }
+@keyframes plonstekst { 0% { transform: translateY(0); opacity: 0 } 10%, 75% { opacity: 1 } 100% { transform: translateY(-36px); opacity: 0 } }
+@keyframes zeldenterug { 0% { transform: translateX(-120px) } 10%, 100% { transform: translateX(105vw) } }
 .dobber { animation: dobber 3s steps(3) infinite alternate; }
 .bel { position: absolute; bottom: -12px; border: 2px solid #5ec8ff; opacity: 0; animation: bel linear infinite; }
 @keyframes twinkel { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }

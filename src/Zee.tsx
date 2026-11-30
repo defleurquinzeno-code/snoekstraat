@@ -66,8 +66,8 @@ const VISSEN: { soort: Soort; top: string; size: number; dur: number; delay: num
   { soort: 'snoek', top: '74%', size: 80, dur: 52, delay: -24, terug: false },
   { soort: 'voorn', top: '84%', size: 28, dur: 34, delay: -28, terug: true },
   { soort: 'baars', top: '91%', size: 30, dur: 48, delay: -33, terug: false },
-  // zeldzaam: zwemt maar een kwart van de tijd voorbij
-  { soort: 'goud', top: '68%', size: 28, dur: 150, delay: -100, terug: true },
+  // zeldzaam: zwemt maar 10% van de tijd voorbij (± 30 s per 5 min), op een willekeurig moment
+  { soort: 'goud', top: '68%', size: 28, dur: 300, delay: -Math.random() * 300, terug: true },
 ]
 const BELLEN = [
   { left: '6%', size: 6, dur: 11, delay: -2 },
@@ -79,9 +79,12 @@ const BELLEN = [
   { left: '94%', size: 4, dur: 10, delay: -4 },
 ]
 const UITROEP = ['Blub!', 'Plons!', 'Hap!', 'Splash!', 'Gevangen!']
+const ONTSNAPT = ['Ontsnapt!', 'Net mis!', 'Te glad!', 'Weg is hij!', 'Blub…']
+// een gewone vis telt maar af en toe: kans per tik, en ten vroegste een paar minuten na de vorige vangst
+const KANS = 0.3, WACHT = 3 * 60_000
 
 export const VANGST_KEY = 'snoek-vissen'
-export type Vangst = { n: number; goud: number }
+export type Vangst = { n: number; goud: number; laatst?: number }
 export function leesVangst(): Vangst {
   try { return { n: 0, goud: 0, ...JSON.parse(localStorage.getItem(VANGST_KEY) || '{}') } } catch { return { n: 0, goud: 0 } }
 }
@@ -118,9 +121,14 @@ export function Zee() {
       })
       if (i < 0) return
       const r = refs.current[i]!.querySelector('svg')!.getBoundingClientRect(), v = VISSEN[i], goud = v.soort === 'goud'
-      const st = leesVangst(); st.n++; if (goud) st.goud++
-      try { localStorage.setItem(VANGST_KEY, JSON.stringify(st)) } catch { /* privémodus */ }
-      const t = goud ? 'Gouden vis! ✨ Doe een wens' : `${UITROEP[Math.floor(Math.random() * UITROEP.length)]} ${NAAM[v.soort]} · 🐟 ${st.n}`
+      const st = leesVangst(), nu = Date.now()
+      const telt = goud || (nu - (st.laatst ?? 0) > WACHT && Math.random() < KANS)
+      if (telt) {
+        st.n++; if (goud) st.goud++; st.laatst = nu
+        try { localStorage.setItem(VANGST_KEY, JSON.stringify(st)) } catch { /* privémodus */ }
+      }
+      const kies = (l: string[]) => l[Math.floor(Math.random() * l.length)]
+      const t = goud ? 'Gouden vis! ✨ Doe een wens' : telt ? `${kies(UITROEP)} ${NAAM[v.soort]} · 🐟 ${st.n}` : kies(ONTSNAPT)
       const p = { id: ++id, x: e.clientX, y: e.clientY, t, goud }, s = { id, x: r.left, y: r.top, i }
       setPlons(l => [...l, p]); setSchrik(l => [...l, s])
       setRonde(l => l.map((n, j) => j === i ? n + 1 : n)) // vis begint opnieuw buiten beeld
@@ -138,8 +146,8 @@ export function Zee() {
       <div className="sterren sterren-2" />
       {BELLEN.map((b, i) => <span key={i} className="bel" style={{ left: b.left, width: b.size, height: b.size, animationDuration: b.dur + 's', animationDelay: b.delay + 's' }} />)}
       {VISSEN.map((v, i) => {
-        // na een vangst: opnieuw van buiten beeld (de gouden vis laat even op zich wachten)
-        const delay = ronde[i] === 0 ? v.delay : v.soort === 'goud' ? 90 : 4
+        // na een tik: opnieuw van buiten beeld (de gouden vis laat minstens een kwartier op zich wachten)
+        const delay = ronde[i] === 0 ? v.delay : v.soort === 'goud' ? 900 : 4
         return (
           <div key={i + '-' + ronde[i]} ref={el => { refs.current[i] = el }} className={'zwem' + (v.terug ? ' terug' : '') + (v.soort === 'goud' ? ' zelden' : '')}
             style={{ top: v.top, animationDuration: v.dur + 's', animationDelay: delay + 's' }}>
@@ -154,7 +162,12 @@ export function Zee() {
       {plons.map(p => (
         <div key={p.id} className="plons" style={{ left: p.x, top: p.y }}>
           {[0, 1, 2, 3, 4, 5].map(k => <span key={k} className="spat" style={{ '--a': k * 60 + 'deg' } as CSSProperties} />)}
-          <b className={'font-pixel ' + (p.goud ? 'text-coin' : '')}>{p.t}</b>
+          {/* gecentreerd boven de tik, maar altijd minstens 8px binnen het scherm */}
+          <b ref={el => {
+            if (!el) return
+            const w = el.offsetWidth, rand = 8
+            el.style.left = Math.min(Math.max(-w / 2, rand - p.x), window.innerWidth - rand - p.x - w) + 'px'
+          }} className={'font-pixel ' + (p.goud ? 'text-coin' : '')}>{p.t}</b>
         </div>
       ))}
       <div className="golven" />

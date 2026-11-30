@@ -10,7 +10,6 @@ import XpBar from '@/components/ui/8bit/xp-bar'
 import { Progress } from '@/components/ui/8bit/progress'
 import Avatar, { LookContext } from './Avatar'
 import Uiterlijk from './Uiterlijk'
-import { Zee } from './Zee'
 import type { Eq } from './Avatar'
 import credits from './credits.json'
 import Eten from './Eten'
@@ -228,7 +227,6 @@ export default function App() {
   if (user === undefined || (user && !checked)) return <div className="grid min-h-svh place-items-center font-pixel text-xl">Laden…</div>
   if (!user || !me) return (
     <main className="mx-auto flex min-h-svh max-w-md flex-col items-center justify-center gap-6 p-6 text-center">
-      <Zee />
       <img src="./icon-192.png" alt="" className="pix size-28" />
       <h1 className="font-pixel text-5xl font-bold">Snoekstraat</h1>
       <div className="flex gap-1">{PEOPLE.map(p => <Avatar key={p.n} p={p} eq={stats[p.n]?.eq} walk size={72} />)}</div>
@@ -361,7 +359,6 @@ export default function App() {
 
   return (<LookContext.Provider value={looks}>
     <div className="mx-auto max-w-3xl px-3 pt-3 pb-28 sm:px-5">
-      <Zee />
       {/* HUD */}
       <Card className="mb-4">
         <CardContent className="flex items-center gap-3 p-3">
