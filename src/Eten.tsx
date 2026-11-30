@@ -32,9 +32,10 @@ type Props = {
   done: Record<string, { by: string }>
   lijst: { t: string; done?: boolean }[]
   eqOf: (n: string) => Eq
+  dagen?: number // 1 = enkel vanavond (submenu Eten > Vanavond), standaard de hele week
 }
 
-export default function Eten({ me, run, award, done, lijst, eqOf }: Props) {
+export default function Eten({ me, run, award, done, lijst, eqOf, dagen = DAGEN }: Props) {
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const van = iso(today)
   const [aw, setAw] = useState<Record<string, Aanwezig>>({})
@@ -62,10 +63,9 @@ export default function Eten({ me, run, award, done, lijst, eqOf }: Props) {
     await setDoc(doc(db, 'aanwezig', d + '_' + me), out)
   }
 
-  const days = Array.from({ length: DAGEN }, (_, i) => addD(today, i))
+  const days = Array.from({ length: dagen }, (_, i) => addD(today, i))
   return <section>
-    <h2 className="font-pixel text-2xl font-bold">Weekmenu</h2>
-    <p className="mb-4 text-sm text-muted-foreground">Wie eet mee, wat eten we en wie kookt? Vrijwillig koken: +{KOOK_PTS} snokkers als je na het eten afvinkt.</p>
+    {dagen > 1 && <p className="mb-3 text-sm text-muted-foreground">Tik op een dag om hem te openen. Vrijwillig koken: +{KOOK_PTS} snokkers als je na het eten afvinkt.</p>}
     {days.map((day, i) => {
       const d = iso(day), m = menu[d], mine = status(me, d)
       const eters = PEOPLE.filter(p => status(p.n, d).s !== 'weg')

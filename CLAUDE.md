@@ -12,7 +12,7 @@ Taal van de app en van commits: Nederlands (Vlaams).
 
 ## Waar staat wat
 - `src/data.ts` – huisgenoten, beurtrol (`ROT`), vaste weekquests (`quests()`: vuilnis), IVAGO-ophaalkalender, healthbar-onderhoud (`Care`, `CHORES`, `careState()`), winkel (`SHOP`), titels/levels (`XPL`), pixelplanten (`PLANTS`, ook `Care`).
-- `src/App.tsx` – alle schermen: login, Quests (+ "Nu te doen"), Huis (planten + kuislijst), Lijst, Snokkers (+ winkel, credits).
+- `src/App.tsx` – alle schermen. Tabbalk: Huis (startscherm: poppenhuis + strook "Vandaag" met gidssnoek, `src/Vandaag.tsx`), Taken (Nu/Week/Planten/Kuis), Eten (Vanavond/Week/Lijst, `src/Eten.tsx`), Dagboek, Ik (Huisgenoten/Kleerkast/Prijzenkast/⚙). Elk tabblad toont één submenu tegelijk (`Sub`); details openen in een lade van onderen (`src/Lade.tsx`) i.p.v. de pagina langer te maken.
 - `src/Avatar.tsx` – laagvolgorde van de sprites, huissnoek.
 - `src/Plan.tsx` – grondplan: types, prijzen per soort meubel, krot, 2D-tekeningen per meubel en het bovenaanzicht. `src/Iso.tsx` – hetzelfde plan als isometrisch poppenhuis (pastelpalet `C`, hoogtes per soort `H`; de 2D-tekening wordt de bovenkant van elk blok).
 - `firestore.rules` – toegangsregels; worden bij elke push naar `main` automatisch gepubliceerd (stap "Firestore-regels publiceren" in `deploy.yml`, via `firebase.json`). Niet meer in de console plakken; een fout in de regels kleurt die stap rood in Actions. De regels kennen de quest-/taaksleutels, winkel-id's en slots: **nieuwe sleutels in `quests()`/`CHORES`/`PLANTS` of nieuwe items in `SHOP` ook in de regels toevoegen**, anders weigert Firestore ze. Regels schrijven/wijzigen via de Firebase-skill `firestore-rules-creation` (de subagent `firestore-rules-author` werkt niet in Claude Code).

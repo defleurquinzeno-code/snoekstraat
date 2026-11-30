@@ -47,7 +47,7 @@ const KLR_SOORT: Partial<Record<Soort, Record<string, string>>> = {
 }
 const NAAM: Record<Soort, string> = { snoek: 'Snoek', voorn: 'Voorn', baars: 'Baars', goud: 'Gouden vis' }
 
-function Vis({ soort, size }: { soort: Soort; size: number }) {
+export function Vis({ soort, size }: { soort: Soort; size: number }) {
   const a = ART[soort], w = a[0].length, h = a.length, k = { ...KLR, ...KLR_SOORT[soort] }
   return (
     <svg className="pix" width={size} height={size * h / w} viewBox={`0 0 ${w} ${h}`} aria-hidden>

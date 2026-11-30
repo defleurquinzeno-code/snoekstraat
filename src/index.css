@@ -112,3 +112,18 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--coin); outl
 @keyframes knipper { 50% { opacity: 0.25 } }
 .knipper { animation: knipper 1s steps(2) infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+
+/* ---------- lade en gidssnoek ---------- */
+@keyframes ladeop { from { transform: translateY(100%) } to { transform: translateY(0) } }
+.lade { animation: ladeop .22s steps(6); }
+.gidssnoek { transition: transform 1.4s steps(14); }
+.gidssnoek > span { animation: dobber 1.2s steps(2) infinite alternate; }
+/* bij een dringend kaartje: met de neus tegen het kaartje tikken */
+@keyframes tik { 0%, 60%, 100% { translate: 0 0 } 70% { translate: 0 6px } 80% { translate: 0 0 } 90% { translate: 0 6px } }
+.gidssnoek.tik { animation: tik 1.6s steps(1) infinite; }
+@keyframes bel { 0% { transform: translateY(0); opacity: 0 } 20% { opacity: .9 } 100% { transform: translateY(-26px); opacity: 0 } }
+.gidssnoek .bel { position: absolute; top: 4px; width: 5px; height: 5px; border: 1px solid #9fdcff; animation: bel 2.2s steps(6) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .lade, .gidssnoek > span, .gidssnoek.tik, .gidssnoek .bel { animation: none; }
+  .gidssnoek { transition: none; }
+}
