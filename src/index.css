@@ -59,11 +59,27 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Rubik, system-ui, sans-serif;
-  background-image: linear-gradient(#113645 1px, transparent 1px), linear-gradient(90deg, #113645 1px, transparent 1px);
-  background-size: 24px 24px;
   overflow-x: clip;
 }
 * { min-width: 0; }
+
+/* Achtergrond (Zee.tsx): lucht met sterren boven, kanaalwater met snoeken en belletjes onder */
+.zee { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background: linear-gradient(#08192a 0, #0c2733 22vh, #0e3442 22vh, #0b2c39 70vh, #08222d 100%); }
+.sterren { position: absolute; inset: 0 0 auto; height: 21vh; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140' shape-rendering='crispEdges'%3E%3Crect x='12' y='18' width='3' height='3' fill='%23ffec8c'/%3E%3Crect x='70' y='8' width='2' height='2' fill='%23ffec8c'/%3E%3Crect x='130' y='30' width='3' height='3' fill='%23ffec8c'/%3E%3Crect x='40' y='60' width='2' height='2' fill='%23ffec8c'/%3E%3Crect x='100' y='74' width='2' height='2' fill='%23ffec8c'/%3E%3Crect x='160' y='96' width='3' height='3' fill='%23ffec8c'/%3E%3Crect x='20' y='112' width='2' height='2' fill='%23ffec8c'/%3E%3Crect x='88' y='120' width='3' height='3' fill='%23ffec8c'/%3E%3C/svg%3E"); animation: twinkel 4s steps(2) infinite; }
+.sterren-2 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140' shape-rendering='crispEdges'%3E%3Crect x='52' y='24' width='2' height='2' fill='%23f4efe1'/%3E%3Crect x='110' y='50' width='3' height='3' fill='%23f4efe1'/%3E%3Crect x='150' y='10' width='2' height='2' fill='%23f4efe1'/%3E%3Crect x='8' y='80' width='3' height='3' fill='%23f4efe1'/%3E%3Crect x='64' y='100' width='2' height='2' fill='%23f4efe1'/%3E%3Crect x='132' y='128' width='2' height='2' fill='%23f4efe1'/%3E%3C/svg%3E"); background-position: 70px 30px; animation-delay: -2s; }
+.golven { position: absolute; left: 0; right: 0; top: calc(22vh - 6px); height: 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' shape-rendering='crispEdges'%3E%3Cpath d='M0 6h8V4h8V2h8v2h8v2h8v2h8v4H0z' fill='%230e3a4a'/%3E%3Cpath d='M0 6h8V4h8V2h8v2h8v2h8v2h8v2h-8V8h-8V6h-8V4h-8v2H8v2H0z' fill='%235ec8ff' opacity='.35'/%3E%3C/svg%3E"); background-size: 48px 12px; animation: golf 6s steps(6) infinite linear; }
+.zwem { position: absolute; left: 0; animation: zwem linear infinite; opacity: .55; }
+.zwem.terug { animation-name: zwemterug; }
+.zwem.terug svg { transform: scaleX(-1); }
+.dobber { animation: dobber 3s steps(3) infinite alternate; }
+.bel { position: absolute; bottom: -12px; border: 2px solid #5ec8ff; opacity: 0; animation: bel linear infinite; }
+@keyframes twinkel { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+@keyframes golf { from { background-position-x: 0 } to { background-position-x: -48px } }
+@keyframes zwem { from { transform: translateX(105vw) } to { transform: translateX(-120px) } }
+@keyframes zwemterug { from { transform: translateX(-120px) } to { transform: translateX(105vw) } }
+@keyframes dobber { from { transform: translateY(-3px) } to { transform: translateY(3px) } }
+@keyframes bel { 0% { transform: translate(0, 0); opacity: 0 } 10% { opacity: .5 } 50% { transform: translate(6px, -40vh) } 90% { opacity: .5 } 100% { transform: translate(0, -78vh); opacity: 0 } }
 .pix { image-rendering: pixelated; shape-rendering: crispEdges; }
 .retro { font-size: 0.8em; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--coin); outline-offset: 3px; }

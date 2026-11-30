@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/8bit/input'
 import XpBar from '@/components/ui/8bit/xp-bar'
 import { Progress } from '@/components/ui/8bit/progress'
 import Avatar from './Avatar'
+import { Zee } from './Zee'
 import type { Eq } from './Avatar'
 import credits from './credits.json'
 import {
@@ -201,6 +202,8 @@ export default function App() {
   if (user === undefined || (user && !checked)) return <div className="grid min-h-svh place-items-center font-pixel text-xl">Laden…</div>
   if (!user || !me) return (
     <main className="mx-auto flex min-h-svh max-w-md flex-col items-center justify-center gap-6 p-6 text-center">
+      <Zee />
+      <img src="./icon-192.png" alt="" className="pix size-28" />
       <h1 className="font-pixel text-5xl font-bold">Snoekstraat</h1>
       <div className="flex gap-1">{PEOPLE.map(p => <Avatar key={p.n} p={p} eq={stats[p.n]?.eq} walk size={72} />)}</div>
       <p className="text-muted-foreground">Quests, snokkers en planten voor het huis.</p>
@@ -287,12 +290,13 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-3xl px-3 pt-3 pb-28 sm:px-5">
+      <Zee />
       {/* HUD */}
       <Card className="mb-4">
         <CardContent className="flex items-center gap-3 p-3">
           <Avatar p={byName[me]} eq={my.eq} walk size={88} />
           <div className="flex-1">
-            <h1 className="font-pixel text-2xl leading-none font-bold sm:text-3xl">Snoekstraat</h1>
+            <h1 className="flex items-center gap-2 font-pixel text-2xl leading-none font-bold sm:text-3xl"><img src="./icon-192.png" alt="" className="pix size-8 sm:size-9" />Snoekstraat</h1>
             <p className="mt-1 text-sm text-muted-foreground">{me} · Level {my.lv} · {my.title}</p>
             <XpBar value={my.prog} className="mt-2 max-w-56" />
           </div>
