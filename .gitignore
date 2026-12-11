@@ -35,3 +35,4 @@ prive/
 
 # Lokale instellingen van Claude Code
 .claude/settings.local.json
+CLAUDE.local.md
